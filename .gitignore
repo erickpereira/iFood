@@ -16,3 +16,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+
+# Estado do servidor de cálculo quando executado fora do Hermes
+.cozinha/
+
+# Arquivo de trava do LibreOffice enquanto a planilha está aberta
+.~lock.*#
