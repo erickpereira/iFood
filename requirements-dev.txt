@@ -1,0 +1,5 @@
+# Dependências para rodar os testes. O servidor declara as suas no cabeçalho de
+# plugins/cozinha/server.py (PEP 723) e não precisa deste arquivo.
+pytest>=8
+openpyxl>=3.1,<4
+mcp>=2,<3
