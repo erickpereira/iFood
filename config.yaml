@@ -14,3 +14,19 @@ auth:
   # emprestado e renova o login do Claude Code ou do Codex CLI instalados na
   # máquina, o que pode deslogar esses programas.
   adopt_external_logins: false
+
+platform_toolsets:
+  # Menor privilégio. A consultora só precisa pesquisar receitas (web), perguntar
+  # (clarify), lembrar preferências (memory), seguir os procedimentos (skills) e
+  # acompanhar as etapas (todo). Fica sem terminal, sem leitura e escrita de arquivos,
+  # sem execução de código, sem navegador e sem subagentes: a planilha é lida pela
+  # ferramenta carregar_despensa, não por acesso livre ao disco.
+  # Uma lista que não cita servidores MCP recebe todos os configurados abaixo.
+  cli: [web, clarify, memory, skills, todo]
+
+plugins:
+  # O plugin "cozinha" (pasta plugins/cozinha) traz o servidor MCP com as ferramentas de
+  # cálculo: despensa, conversão de medidas, compras, CMV e preço. Como plugin, o Hermes
+  # informa a ele a própria pasta e uma pasta de dados por agente, então nada depende de
+  # onde o perfil foi instalado. O Hermes soma esta lista aos plugins que habilita por padrão.
+  enabled: [cozinha]
