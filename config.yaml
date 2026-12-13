@@ -1,0 +1,16 @@
+# Configuração do agente. Fica aqui só o que difere do padrão do Hermes;
+# todas as outras chaves são herdadas dos valores padrão da instalação.
+
+# Versão do esquema de configuração do Hermes v1.0.2. Sem esta linha o
+# `hermes doctor` trata o arquivo como antigo e sugere uma migração.
+_config_version: 57
+
+model:
+  provider: anthropic
+  default: claude-opus-5-5
+
+auth:
+  # O agente usa só a chave do .env do perfil. O padrão do Hermes (true) pega
+  # emprestado e renova o login do Claude Code ou do Codex CLI instalados na
+  # máquina, o que pode deslogar esses programas.
+  adopt_external_logins: false
