@@ -1,0 +1,22 @@
+# Manifesto da distribuição de agente do Hermes.
+# Este repositório é instalado como um perfil com:
+#   hermes profile install <caminho ou URL do repositório> --alias
+name: sabor-da-maria
+version: 0.1.0
+description: "Consultora de cardápio e precificação do delivery Sabor da Maria"
+hermes_requires: ">=1.0.2"
+
+# Variáveis que quem instala precisa fornecer; o instalador as lista e avisa
+# quais faltam. Os valores ficam no .env da raiz do repositório, criado a partir
+# do .env.example e ignorado pelo Git (ver README, passo 4).
+env_requires:
+  - name: ANTHROPIC_API_KEY
+    description: "Chave de API da Anthropic (platform.claude.com), usada pelo modelo padrão"
+    required: true
+
+# Lista explícita do que é copiado para o perfil. Sem ela, o Hermes copiaria
+# a raiz inteira do repositório (README, planilha, testes) para dentro do perfil.
+distribution_owned:
+  - distribution.yaml
+  - SOUL.md
+  - config.yaml
