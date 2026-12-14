@@ -30,3 +30,16 @@ plugins:
   # informa a ele a própria pasta e uma pasta de dados por agente, então nada depende de
   # onde o perfil foi instalado. O Hermes soma esta lista aos plugins que habilita por padrão.
   enabled: [cozinha]
+
+skills:
+  # O roteiro da consultoria entra no contexto de toda conversa. As skills de cada etapa
+  # (pesquisar receitas, confirmar a cozinha, fechar prato e preço) ficam no índice e são
+  # carregadas quando a etapa chega.
+  auto_load: ["cozinha:roteiro-da-consultoria"]
+  # Os procedimentos deste agente são os do plugin, versionados e revisados. O agente não é
+  # lembrado de criar skills novas, e qualquer escrita de skill fica pendente de aprovação
+  # em vez de valer na hora: o comportamento não muda sozinho entre uma conversa e outra.
+  # (`hermes config get` avisa que não reconhece creation_nudge_interval; o código do Hermes
+  # v1.0.2 lê a chave em agent/agent_init.py e os testes dele a usam com este mesmo valor.)
+  creation_nudge_interval: 0
+  write_approval: true

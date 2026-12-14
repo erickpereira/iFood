@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cozinha",
-  "version": "0.3.0",
-  "description": "Ferramentas de cálculo da consultora Sabor da Maria: despensa, conversão de medidas, compras, CMV e preço."
+  "version": "0.4.0",
+  "description": "Ferramentas e procedimentos da consultora Sabor da Maria: despensa, viabilidade, compras, CMV e preço."
 }

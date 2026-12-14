@@ -13,10 +13,11 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Persona inicial (`SOUL.md`) e modelo configurado (`config.yaml`) | Feito |
 | Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito |
 | Perfil da cozinha, viabilidade e aceitação do prato, com as travas do fluxo no código | Feito |
-| Testes automatizados | 214, todos passando |
+| Testes automatizados | 229, todos passando |
 | Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em uma conversa de quatro rodadas, da planilha ao prato precificado (ver [Como usar](#como-usar)) |
-| Pesquisa de receitas na web | Ferramenta habilitada, ainda não exercitada |
-| Skills e avaliações de conversa | Ainda não implementadas |
+| Pesquisa de receitas reais na web | Feita e conferida com o agente, sem chave de busca |
+| Skills: roteiro da consultoria e três etapas | Feitas e conferidas com o agente (ver [Skills](#skills)) |
+| Avaliações de conversa com uma Dona Maria simulada | Ainda não implementadas |
 
 ## Manual de instalação
 
@@ -117,14 +118,14 @@ hermes profile install "$PWD" --alias -y
 Saída esperada:
 
 ```text
-Distribution: sabor-da-maria v0.3.0
+Distribution: sabor-da-maria v0.4.0
   Consultora de cardápio e precificação do delivery Sabor da Maria
   Requires: Hermes >=1.0.2
   ...
   Env vars:
     • ANTHROPIC_API_KEY (required, needs setting) — Chave de API da Anthropic ...
 
-✓ Installed 'sabor-da-maria' v0.3.0
+✓ Installed 'sabor-da-maria' v0.4.0
   Profile path: /home/<usuario>/.hermes/profiles/sabor-da-maria
 ```
 
@@ -162,11 +163,11 @@ Para usar outro provedor ou modelo, rode `sabor-da-maria model`, que abre o sele
 ```bash
 hermes profile list
 sabor-da-maria config get model.default     # claude-opus-5-5
-sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.3.0
+sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.4.0
 sabor-da-maria doctor
 ```
 
-O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.3.0`.
+O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.4.0`.
 
 No `doctor`, a seção `Configuration Files` indica o que falta:
 
@@ -234,6 +235,15 @@ Números da conversa, todos iguais aos devolvidos pelas ferramentas: CMV de R$ 2
 Custo medido da conversa inteira: cerca de US$ 0,39, em 13 chamadas ao modelo. O contexto cresceu de 9 mil para 39 mil tokens por chamada, com mais de 85% servido do cache na maior parte delas.
 
 A rodada 1 revelou um problema: com o CMV travado, o modelo somou por conta própria os custos dos ingredientes em estoque (R$ 17,53; a soma estava certa). A correção foi aplicada antes da rodada 2 e está descrita em [Decisões de arquitetura](#decisões-de-arquitetura).
+
+### Pedindo ideias de pratos
+
+Conversa real de duas rodadas, depois que as skills entraram, com o `claude-haiku-5-5`:
+
+1. A Dona Maria só pergunta que pratos pode fazer. A consultora consulta o estado, carrega a skill de pesquisa, olha a despensa, faz três buscas na web e abre as páginas. Apresenta três candidatas (escondidinho de carne moída, espaguete à carbonara e frango à parmegiana), cada uma com a fonte, o que aproveita da despensa, o que faltaria comprar e o que o preparo exige. Não registra nada e não fala de preço: pede que ela escolha.
+2. Ela escolhe o escondidinho. A consultora carrega a skill da etapa seguinte e registra a receita com o endereço da página, 14 ingredientes já com os nomes exatos da despensa, "a gosto" para o que a página não quantifica e as exigências tiradas do modo de preparo (forno, travessa, 40 minutos, uma boca). Mostra a prévia de custo que a ferramenta devolveu, lista as medidas aproximadas, avisa que o número de bocas foi estimativa dela e faz a primeira pergunta sobre a cozinha.
+
+A busca e a leitura das páginas funcionaram sem nenhuma chave, pela camada gratuita do Hermes. As duas rodadas custaram cerca de US$ 0,015 no Haiku.
 
 ## Ferramentas de cálculo (plugin `cozinha`)
 
@@ -306,6 +316,39 @@ Receitas vêm em xícaras, colheres e dentes de alho; o estoque está em quilos 
 
 Sobre o dente de alho, que varia de tamanho: o padrão de 5 g é mantido e declarado. Com o alho a R$ 20,00/kg, um dente de 5 g custa R$ 0,10 e um de 8 g custa R$ 0,16, uma diferença de R$ 0,06 por dente. O erro é pequeno diante do custo de um prato, então não vale interromper a conversa para pesar alho, mas a suposição fica visível e pode ser trocada em uma frase.
 
+## Skills
+
+As skills ficam em [plugins/cozinha/skills](plugins/cozinha/skills), junto das ferramentas que elas ensinam a usar.
+
+| Skill | Quando entra | O que ensina |
+|---|---|---|
+| `roteiro-da-consultoria` | Sempre: é carregada no início de toda conversa | O mapa das etapas, como retomar uma conversa, o que fazer quando uma ferramenta recusa e o que vai para a memória |
+| `pesquisar-receitas` | Ao buscar pratos ou registrar uma receita dela | Partir da despensa, buscar receitas reais, apresentar duas ou três por vez e registrar ingredientes e exigências |
+| `confirmar-a-cozinha` | Com perguntas pendentes, impedimento ou sem a opinião dela | Uma pergunta por vez, registrar só o que ela disse, o que fazer diante de um "não" |
+| `fechar-prato-e-preco` | Com a cozinha confirmada | Perguntar o preço a ela, registrar compras, aceitar, apresentar o CMV e os cenários e deixar a decisão com ela |
+
+O roteiro é curto e fica sempre no contexto, por `skills.auto_load`. As outras três aparecem no índice de skills do prompt, só com nome e descrição, e o agente carrega o texto completo ao entrar na etapa. Cada resposta das ferramentas traz `situacao_do_prato`, e a tabela do roteiro liga cada situação à skill correspondente.
+
+As skills dizem como conduzir; quem garante a ordem são as travas. Se o modelo ignorar uma skill, a conversa fica pior, mas a Dona Maria continua sem conseguir comprar para um prato não confirmado.
+
+## Memória
+
+| Camada | Onde fica | O que guarda |
+|---|---|---|
+| Estado do plugin | `plugin-data/agent-plugin-cozinha-*/estado.json`, no perfil | Despensa normalizada, perfil da cozinha, receitas com a situação de cada uma, compras, orçamento e correções de medida |
+| Memória nativa do Hermes | `memories/MEMORY.md` e `memories/USER.md`, no perfil | Só preferências da Dona Maria: o que gosta de cozinhar, para quem vende, como prefere ser tratada |
+| Histórico de sessões | `state.db`, no perfil | As conversas, para retomar com `-c` |
+
+Tudo o que é número ou alimenta uma trava fica no estado do plugin, gravado e conferido pelas ferramentas. O modelo não carrega esse estado no contexto: consulta quando precisa, e o roteiro manda começar toda conversa por `resumo_do_cardapio`. A memória nativa é texto livre com limite de 2.200 e 1.375 caracteres; o roteiro proíbe anotar nela quantidades, custos e preços, porque uma cópia em texto envelhece e passa a contradizer as ferramentas.
+
+Para recomeçar do zero:
+
+```bash
+rm ~/.hermes/profiles/sabor-da-maria/plugin-data/agent-plugin-cozinha-*/estado.json
+rm -f ~/.hermes/profiles/sabor-da-maria/memories/*.md
+hermes gateway stop
+```
+
 ## Testes
 
 ```bash
@@ -314,7 +357,7 @@ uv run --no-project --with-requirements requirements-dev.txt pytest
 
 Requer o `uv` no `PATH`. Quem só tem o do Hermes pode usar `~/.hermes/tools/uv-*/uv` no lugar de `uv`. O `--no-project` evita criar um `.venv` na raiz. Isso importa porque, pelo código do Hermes, o instalador de distribuições recusa uma pasta de origem que contenha links simbólicos, e todo `.venv` contém.
 
-São 214 testes, que rodam em cerca de 5 segundos e cobrem:
+São 229 testes, que rodam em cerca de 5 segundos e cobrem:
 
 - números: `Decimal` sem ruído de ponto flutuante, arredondamento de centavos e formatação em reais;
 - unidades da planilha e medidas de receita, incluindo as que devem ser recusadas;
@@ -326,7 +369,8 @@ São 214 testes, que rodam em cerca de 5 segundos e cobrem:
 - viabilidade: os três estados, bocas do fogão, tempo, condições básicas e sinônimos;
 - as travas do fluxo: compra recusada com pergunta pendente, com impedimento ou sem a opinião dela; aceitação; CMV e preço só depois de aceitar; estoque disputado entre pratos aceitos; desistência;
 - persistência do estado entre sessões, incluindo a leitura de um estado gravado pela versão anterior;
-- o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio.
+- o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio;
+- o contrato entre as skills e o código: toda ferramenta, campo e etapa citados em uma skill precisa existir no plugin, e o roteiro precisa cobrir todas as etapas. Renomear uma ferramenta sem atualizar a skill faz um teste falhar.
 
 Para confirmar que a suíte pega erro, regras foram alteradas de propósito em uma cópia do código, uma de cada vez:
 
@@ -351,7 +395,8 @@ uv run --no-project --with ruff ruff check plugins tests
 | `plugins/cozinha/plugin.json`, `mcp.json` | Manifestos do plugin e do servidor MCP que ele declara |
 | `plugins/cozinha/server.py` | Ponto de entrada MCP: só traduz chamadas para o pacote `cozinha` |
 | `plugins/cozinha/cozinha/` | Regra de negócio: `unidades`, `conversoes`, `despensa`, `receitas`, `viabilidade`, `precificacao`, `estado`, `servico` |
-| `tests/` | Testes do pacote e do servidor |
+| `plugins/cozinha/skills/` | As quatro skills: o roteiro e uma por etapa |
+| `tests/` | Testes do pacote, do servidor e do contrato das skills |
 | `.hermes.md` | Contexto que a consultora recebe quando é iniciada nesta pasta (onde está a planilha) |
 | `.env.example` | Modelo das variáveis de ambiente; copiado para `.env`, que é local e ignorado pelo Git |
 | `pytest.ini`, `ruff.toml`, `requirements-dev.txt` | Configuração e dependências de desenvolvimento |
@@ -389,4 +434,8 @@ uv run --no-project --with ruff ruff check plugins tests
 - **Estado estruturado em arquivo, fora da janela de contexto.** Despensa normalizada, compras, orçamento, receitas e correções de medida ficam em um JSON na pasta de dados do plugin, gravado de forma atômica. A conversa pode ser retomada em outra sessão, e o modelo só recebe os números que pedir. A memória nativa do Hermes, limitada a poucos milhares de caracteres, fica para preferências da Dona Maria.
 - **Carregar a mesma planilha duas vezes não altera nada.** No teste com o modelo real, a consultora recarregou a planilha ao abrir uma sessão nova. Como recarregar descartava as compras, a ferramenta passou a reconhecer o arquivo pelo conteúdo (SHA-256) e só substituir a despensa quando ele muda. A proteção fica no código, não em uma instrução ao modelo.
 - **`.hermes.md` para o contexto da pasta.** O Hermes injeta no prompt um arquivo de regras do diretório onde é iniciado e aceita vários nomes, entre eles `CLAUDE.md`. Sem um `.hermes.md`, as instruções escritas para o Claude Code neste repositório entravam no prompt da consultora. O `.hermes.md` tem prioridade e traz só o que ela precisa saber da pasta: onde está a planilha. As regras de negócio não ficam nele, porque dependem do diretório de trabalho; ficam na persona e, depois, nas skills.
-- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar).
+- **Um roteiro sempre no contexto e skills de etapa sob demanda.** O que não pode ser esquecido em nenhum momento (a ordem das garantias, como retomar, o que fazer diante de uma recusa) está no roteiro, carregado em toda conversa. O que só interessa em uma etapa (como buscar receitas, como apresentar preços) fica em skills separadas, que não ocupam o contexto enquanto a etapa não chega. Pôr tudo em uma skill só seria mais simples, mas o texto de precificação viajaria em todas as chamadas da fase de perguntas.
+- **Skills no plugin, somente leitura.** Elas são versionadas junto das ferramentas que descrevem, e o agente não pode alterá-las. O Hermes, por padrão, lembra o agente de criar skills novas e deixa que ele as grave; aqui o lembrete está desligado (`creation_nudge_interval: 0`) e qualquer escrita fica pendente de aprovação (`write_approval: true`). Um agente que atende uma cliente não deve mudar o próprio procedimento de uma conversa para a outra sem revisão.
+- **Memória nativa só para preferências.** Detalhado em [Memória](#memória).
+- **Busca na web sem chave.** O agente usa o `web_search` e o `web_extract` do Hermes pela camada gratuita, o que dispensa quem avalia de criar mais uma conta. Nos testes, a busca saiu pelo Firecrawl e a leitura da página pelo Keenable, ambos sem credencial.
+- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar). O `claude-haiku-5-5` foi testado com a mesma chave (`sabor-da-maria -m claude-haiku-5-5 chat`): custa cerca de 30 vezes menos por pergunta e conduziu bem a pesquisa de receitas e o registro; não foi levado até o fim do fluxo.
