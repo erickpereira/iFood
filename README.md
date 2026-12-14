@@ -11,9 +11,10 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Hermes Agent v1.0.2 instalado com versão fixada | Feito e conferido |
 | Repositório no formato de distribuição, instalável como perfil | Feito e conferido |
 | Persona inicial (`SOUL.md`) e modelo configurado (`config.yaml`) | Feito |
-| Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito, com 150 testes automatizados |
-| Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em perguntas avulsas (ver [Como usar](#como-usar)) |
-| Perfil da cozinha (utensílios, técnicas, restrições), viabilidade e aceitação do prato | Ainda não implementados |
+| Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito |
+| Perfil da cozinha, viabilidade e aceitação do prato, com as travas do fluxo no código | Feito |
+| Testes automatizados | 214, todos passando |
+| Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em uma conversa de quatro rodadas, da planilha ao prato precificado (ver [Como usar](#como-usar)) |
 | Pesquisa de receitas na web | Ferramenta habilitada, ainda não exercitada |
 | Skills e avaliações de conversa | Ainda não implementadas |
 
@@ -116,14 +117,14 @@ hermes profile install "$PWD" --alias -y
 Saída esperada:
 
 ```text
-Distribution: sabor-da-maria v0.2.0
+Distribution: sabor-da-maria v0.3.0
   Consultora de cardápio e precificação do delivery Sabor da Maria
   Requires: Hermes >=1.0.2
   ...
   Env vars:
     • ANTHROPIC_API_KEY (required, needs setting) — Chave de API da Anthropic ...
 
-✓ Installed 'sabor-da-maria' v0.2.0
+✓ Installed 'sabor-da-maria' v0.3.0
   Profile path: /home/<usuario>/.hermes/profiles/sabor-da-maria
 ```
 
@@ -161,11 +162,11 @@ Para usar outro provedor ou modelo, rode `sabor-da-maria model`, que abre o sele
 ```bash
 hermes profile list
 sabor-da-maria config get model.default     # claude-opus-5-5
-sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.2.0
+sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.3.0
 sabor-da-maria doctor
 ```
 
-O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.2.0`.
+O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.3.0`.
 
 No `doctor`, a seção `Configuration Files` indica o que falta:
 
@@ -208,26 +209,31 @@ Inicie a conversa a partir da pasta onde está a planilha (a raiz do repositóri
 sabor-da-maria chat
 ```
 
-Para uma pergunta avulsa, sem abrir a conversa interativa:
+Para uma pergunta avulsa, sem abrir a conversa interativa, use `-z`. Com `-c` a pergunta continua a conversa anterior:
 
 ```bash
-sabor-da-maria -z "Carregue a minha planilha da despensa e me diga quantos ingredientes eu tenho, quanto paguei no total e se ficou alguma pendência."
+sabor-da-maria -z "Oi, sou a Dona Maria! Minha planilha da despensa está nesta pasta. Quero vender panqueca de carne gratinada..."
+sabor-da-maria -c -z "Meu fogão tem 4 bocas. Uso botijão e nunca me deixou na mão..."
 ```
 
-Resposta obtida com o `claude-opus-5-5` (os números vêm da ferramenta `carregar_despensa`):
+### Conversa de referência
 
-```text
-Ingredientes na despensa: 37
-Total que a senhora pagou: R$ 663,39
-Orçamento para compras extras: R$ 80,00
+Conversa real com o `claude-opus-5-5`, em quatro rodadas, com as respostas resumidas. O que cada rodada mostra é a ordem imposta pelas travas.
 
-Ficou uma pendência só: a Cobertura de chocolate aparece na planilha como "un" (unidade),
-sem o peso nem o volume. [...] quanto tem em cada embalagem da cobertura de chocolate?
-```
+| Rodada | Dona Maria | Consultora |
+|---|---|---|
+| 1 | Dá a receita da panqueca (com um ingrediente que não tem) e pergunta por quanto vende | Não dá preço. Carrega a planilha, registra a receita e o que ela contou da cozinha, explica que falta confirmar a cozinha antes de gastar com a compra, e faz uma pergunta: "quantas bocas tem o seu fogão?" |
+| 2 | Responde sobre fogão, gás, energia, geladeira, frigideira e tempo | Registra as respostas, confirma item a item que a cozinha dá conta e pergunta se ela gosta de fazer o prato e se vê algum impedimento |
+| 3 | Diz que adora fazer e que a caixinha de creme de leite custa R$ 3,50; vai comprar duas | Registra a opinião e a compra (R$ 7,00, saldo de R$ 73,00), aceita o prato, calcula o CMV e apresenta o preço mínimo e três cenários |
+| 4 | Escolhe R$ 12,00 | Registra o preço e mostra o cardápio com a conta completa |
 
-Em outra conversa, pedindo o custo e o preço de um arroz doce com a receita ditada (1 xícara de arroz, 1 litro de leite, 1 xícara de açúcar, 1 colher de chá de canela, sal a gosto, 6 porções), a consultora registrou a receita, calculou o CMV e propôs preços. Todos os valores da resposta coincidem com os das ferramentas: R$ 6,74 no total, R$ 1,12 por porção, preço mínimo de R$ 1,25 e cenários de R$ 2,00, R$ 2,50 e R$ 4,00.
+Ferramentas chamadas na rodada 3, nesta ordem: `registrar_opiniao`, `registrar_compra`, `aceitar_prato`, `calcular_cmv`, `cenarios_de_preco`.
 
-Custo medido nessas duas perguntas: US$ 0,06 e US$ 0,09, com 3 e 5 chamadas ao modelo e 65% e 85% dos tokens de entrada servidos do cache.
+Números da conversa, todos iguais aos devolvidos pelas ferramentas: CMV de R$ 21,03 na receita e R$ 5,26 por porção; preço mínimo de R$ 5,85; cenários de R$ 9,00, R$ 12,00 e R$ 18,00; com R$ 12,00 ela recebe R$ 10,80 e lucra R$ 5,54 por porção, R$ 22,16 por receita. A caixinha de reserva saiu do orçamento, mas só a que a receita usa entrou no CMV.
+
+Custo medido da conversa inteira: cerca de US$ 0,39, em 13 chamadas ao modelo. O contexto cresceu de 9 mil para 39 mil tokens por chamada, com mais de 85% servido do cache na maior parte delas.
+
+A rodada 1 revelou um problema: com o CMV travado, o modelo somou por conta própria os custos dos ingredientes em estoque (R$ 17,53; a soma estava certa). A correção foi aplicada antes da rodada 2 e está descrita em [Decisões de arquitetura](#decisões-de-arquitetura).
 
 ## Ferramentas de cálculo (plugin `cozinha`)
 
@@ -236,17 +242,49 @@ O plugin em [plugins/cozinha](plugins/cozinha) é um servidor MCP em Python. Tod
 | Ferramenta | O que faz |
 |---|---|
 | `carregar_despensa` | Lê o `.xlsx`, cruza as abas `Despensa` e `Precos` e deriva o custo unitário de cada ingrediente |
-| `consultar_despensa` | Lista ingredientes, estoque, custo unitário, saldo do orçamento, compras e receitas registradas |
+| `consultar_despensa` | Lista ingredientes, estoque, custo unitário, saldo do orçamento, compras e receitas com a situação de cada uma |
 | `definir_embalagem` | Registra o conteúdo de uma embalagem que a planilha traz só como `un` |
 | `definir_conversao` | Registra quanto pesa uma medida segundo a Dona Maria ("minha xícara de farinha pesa 130 g") |
+| `perfil_da_cozinha` | Registra o que ela respondeu sobre utensílios, técnicas e condições, e devolve o que ainda falta perguntar |
+| `registrar_receita` | Registra uma receita candidata com ingredientes e exigências (equipamentos, técnicas, tempo, bocas do fogão) |
+| `analisar_receita` | Mostra a situação do prato: viabilidade, opinião, ingredientes, prévia de custo e o que falta |
+| `registrar_opiniao` | Registra se ela quer fazer o prato; uma resposta negativa descarta a receita |
 | `definir_orcamento` | Altera o orçamento para complementos, quando ela decide investir outro valor |
-| `registrar_compra` | Registra uma compra complementar e a debita do orçamento; recusa o que não cabe no saldo |
+| `registrar_compra` | Registra uma compra complementar para um prato e a debita do orçamento |
 | `remover_compra` | Desfaz uma compra e devolve o valor ao orçamento |
-| `registrar_receita` | Registra uma receita candidata e a confronta com o estoque: o que tem, o que falta comprar, o que falta esclarecer |
-| `analisar_receita` | Refaz essa comparação depois de uma compra ou de um esclarecimento |
-| `calcular_cmv` | Calcula o CMV total e por porção, com a conta de cada ingrediente por extenso |
+| `aceitar_prato` | Põe o prato no cardápio e reserva os ingredientes dele |
+| `calcular_cmv` | Calcula o CMV total e por porção de um prato aceito, com a conta de cada ingrediente por extenso |
 | `cenarios_de_preco` | Propõe o preço mínimo e um cenário de preço por margem, com a conta passo a passo |
 | `avaliar_preco` | Confere um preço qualquer, por exemplo um que a Dona Maria sugeriu |
+| `definir_preco` | Registra o preço que ela escolheu; recusa um preço que daria prejuízo |
+| `resumo_do_cardapio` | Mostra o cardápio de lançamento, o que está em andamento, o orçamento e as compras |
+
+### As travas do fluxo
+
+O enunciado diz que a Dona Maria não pode comprar ingrediente e descobrir depois que não consegue cozinhar. Essa regra não foi deixada para o prompt: o código recusa a operação fora de ordem e devolve o que falta.
+
+| Operação | Só acontece quando |
+|---|---|
+| `registrar_compra` | ela disse que quer fazer o prato **e** todas as exigências da receita estão confirmadas |
+| `aceitar_prato` | o anterior **e** todos os ingredientes estão garantidos, em estoque ou com compra registrada |
+| `calcular_cmv`, `cenarios_de_preco`, `avaliar_preco`, `definir_preco` | o prato foi aceito |
+| `definir_preco` | o preço não fica abaixo do mínimo |
+| `remover_compra` | o prato que a compra abastece não está aceito |
+
+Cada exigência de uma receita tem três estados possíveis, e é o terceiro que sustenta a conversa:
+
+- **atendido**: ela disse que tem o utensílio, domina a técnica ou tem a condição;
+- **impedimento**: ela disse que não;
+- **desconhecido**: ninguém perguntou ainda.
+
+Uma receita só é viável sem nenhum desconhecido. A falta de resposta nunca conta como "sim": vira uma pergunta, que a ferramenta devolve já redigida. Além das exigências de cada receita, existe um conjunto básico que precisa estar respondido para qualquer prato, e que cobre as restrições operacionais do enunciado: número de bocas do fogão, tempo disponível por preparo, gás, energia elétrica e espaço na geladeira.
+
+Outras regras do fluxo:
+
+- **Estoque compartilhado.** Um prato aceito reserva os ingredientes de uma receita. A candidata seguinte enxerga só o que sobrou, então dois pratos não contam com o mesmo quilo de frango.
+- **Uma resposta nova substitui a anterior.** Se ela disse que não tem forno e depois lembra que pode usar o da filha, o prato deixa de ser inviável.
+- **Alterar uma receita aceita desfaz a aceitação e o preço**, porque quantidades e exigências mudaram; a opinião dela sobre o prato continua valendo.
+- **Nomes diferentes para a mesma coisa são unificados** ("airfryer" e "air fryer", "béchamel" e "molho branco", "geladeira" e "espaço na geladeira"), para a mesma pergunta não ser feita duas vezes.
 
 ### Como a conta é feita
 
@@ -276,7 +314,7 @@ uv run --no-project --with-requirements requirements-dev.txt pytest
 
 Requer o `uv` no `PATH`. Quem só tem o do Hermes pode usar `~/.hermes/tools/uv-*/uv` no lugar de `uv`. O `--no-project` evita criar um `.venv` na raiz. Isso importa porque, pelo código do Hermes, o instalador de distribuições recusa uma pasta de origem que contenha links simbólicos, e todo `.venv` contém.
 
-São 150 testes, que rodam em cerca de 3 segundos e cobrem:
+São 214 testes, que rodam em cerca de 5 segundos e cobrem:
 
 - números: `Decimal` sem ruído de ponto flutuante, arredondamento de centavos e formatação em reais;
 - unidades da planilha e medidas de receita, incluindo as que devem ser recusadas;
@@ -285,10 +323,17 @@ São 150 testes, que rodam em cerca de 3 segundos e cobrem:
 - receitas e CMV: valores conferidos à mão, estoque insuficiente, ingrediente ambíguo, compras complementares;
 - orçamento: limite exato, custo médio, desfazer compra;
 - preço: para todo CMV de R$ 0,01 a R$ 60,00, o preço mínimo cobre o custo e um centavo a menos não cobre;
-- persistência do estado entre sessões;
-- o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 12 ferramentas, e o fluxo da planilha ao preço.
+- viabilidade: os três estados, bocas do fogão, tempo, condições básicas e sinônimos;
+- as travas do fluxo: compra recusada com pergunta pendente, com impedimento ou sem a opinião dela; aceitação; CMV e preço só depois de aceitar; estoque disputado entre pratos aceitos; desistência;
+- persistência do estado entre sessões, incluindo a leitura de um estado gravado pela versão anterior;
+- o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio.
 
-Para confirmar que a suíte pega erro, seis regras foram alteradas de propósito em uma cópia do código (taxa da plataforma, modo de arredondamento, teto do preço mínimo, uma equivalência, a base do custo unitário e o limite do orçamento). Cinco foram pegas de imediato; a sexta revelou um caso de teste que não distinguia os dois modos de arredondamento, que foi corrigido. Hoje as seis fazem testes falhar.
+Para confirmar que a suíte pega erro, regras foram alteradas de propósito em uma cópia do código, uma de cada vez:
+
+- seis regras de cálculo (taxa da plataforma, modo de arredondamento, teto do preço mínimo, uma equivalência, a base do custo unitário e o limite do orçamento). Cinco foram pegas de imediato; a sexta revelou um caso de teste que não distinguia os dois modos de arredondamento, que foi corrigido;
+- oito travas (desconhecido contando como atendido, compra sem checar viabilidade, compra sem checar a opinião, CMV sem exigir aceitação, aceitação sem checar a situação, pratos aceitos sem reservar estoque, preço abaixo do mínimo aceito e tempo de preparo não comparado). Todas foram pegas.
+
+Hoje as catorze alterações fazem testes falhar.
 
 Verificação de estilo:
 
@@ -305,7 +350,7 @@ uv run --no-project --with ruff ruff check plugins tests
 | `config.yaml` | Configuração do agente; contém só o que difere do padrão do Hermes |
 | `plugins/cozinha/plugin.json`, `mcp.json` | Manifestos do plugin e do servidor MCP que ele declara |
 | `plugins/cozinha/server.py` | Ponto de entrada MCP: só traduz chamadas para o pacote `cozinha` |
-| `plugins/cozinha/cozinha/` | Regra de negócio: `unidades`, `conversoes`, `despensa`, `receitas`, `precificacao`, `estado`, `servico` |
+| `plugins/cozinha/cozinha/` | Regra de negócio: `unidades`, `conversoes`, `despensa`, `receitas`, `viabilidade`, `precificacao`, `estado`, `servico` |
 | `tests/` | Testes do pacote e do servidor |
 | `.hermes.md` | Contexto que a consultora recebe quando é iniciada nesta pasta (onde está a planilha) |
 | `.env.example` | Modelo das variáveis de ambiente; copiado para `.env`, que é local e ignorado pelo Git |
@@ -331,6 +376,9 @@ uv run --no-project --with ruff ruff check plugins tests
 - **Servidor MCP próprio, em vez de scripts chamados pelo terminal.** As ferramentas têm esquema tipado, validado pelo protocolo antes de chegar ao código, e podem ser testadas sem o agente. Também é o que permite tirar o terminal do agente (ver menor privilégio, abaixo).
 - **Plugin portátil, em vez de `mcp_servers` no `config.yaml`.** A primeira versão declarava o servidor no `config.yaml` com o caminho `${HERMES_HOME}/...`, e passava no `hermes mcp test`. Na conversa real falhava: as conversas passam por um processo de apoio que atende vários perfis, e nele `HERMES_HOME` aponta para a raiz do Hermes, não para o perfil. Como plugin, o Hermes entrega ao servidor `${PLUGIN_ROOT}` e `${PLUGIN_DATA}`, que valem em qualquer modo e não dependem de onde o perfil foi instalado. O plugin também é o lugar natural para as skills, que virão junto das ferramentas que elas ensinam a usar.
 - **Menor privilégio (`platform_toolsets`).** A consultora fica com pesquisa na web, perguntas, memória, skills, lista de tarefas e o plugin. Não tem terminal, leitura ou escrita de arquivos, execução de código, navegador nem subagentes. A planilha é lida por `carregar_despensa`, não por acesso livre ao disco. Além da segurança, os esquemas das ferramentas nativas enviados ao modelo a cada chamada caíram de 35 KB para 13 KB.
+- **Travas no código, não no prompt.** A ordem "confirmar a cozinha, ouvir a opinião, comprar, aceitar, precificar" é imposta pelas ferramentas ([As travas do fluxo](#as-travas-do-fluxo)). Uma instrução no prompt pode ser esquecida no meio de uma conversa longa ou contornada por uma pergunta direta ("só me diz o preço"); uma ferramenta que recusa e devolve a próxima pergunta, não. Na conversa de referência, a Dona Maria pediu o preço na primeira mensagem e a consultora respondeu com a pergunta sobre o fogão.
+- **Desconhecido é um estado, não a ausência de um "não".** Se a viabilidade tivesse só "tem" e "não tem", tudo o que não foi perguntado passaria como "tem". O terceiro estado é o que obriga a elicitação e produz a lista de perguntas pendentes.
+- **Prévia de custo calculada pelo código.** No primeiro teste com as travas, o CMV estava bloqueado e o modelo, querendo ajudar, somou os custos dos ingredientes por conta própria. A soma estava certa, mas contrariava a regra de não deixar conta para o modelo. Em vez de só proibir no prompt, a análise da receita passou a devolver o custo de cada ingrediente e a soma parcial, já rotulada como parcial. Quando o modelo tem o número pronto, não precisa calcular.
 - **Erros que dizem o que fazer.** Um erro de domínio volta como resposta com `mensagem` e `como_resolver`, quase sempre uma pergunta a fazer à Dona Maria ou uma ferramenta a chamar. Nenhuma ferramenta preenche lacuna por conta própria: sem preço, sem conversão ou sem tamanho de embalagem, o CMV não fecha e a pendência é listada.
 - **Orçamento debita a embalagem inteira; o CMV usa só a fração gasta.** Comprar 400 g de creme de leite por R$ 7,00 tira R$ 7,00 do orçamento, mas uma receita que usa 200 g carrega R$ 3,50 no CMV. Comprar mais de um ingrediente que já existe gera custo médio ponderado.
 - **Medidas aproximadas declaradas e corrigíveis.** Detalhado em [Medidas aproximadas](#medidas-aproximadas).
