@@ -13,11 +13,11 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Persona inicial (`SOUL.md`) e modelo configurado (`config.yaml`) | Feito |
 | Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito |
 | Perfil da cozinha, viabilidade e aceitação do prato, com as travas do fluxo no código | Feito |
-| Testes automatizados | 229, todos passando |
+| Testes automatizados | 253, todos passando |
 | Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em uma conversa de quatro rodadas, da planilha ao prato precificado (ver [Como usar](#como-usar)) |
 | Pesquisa de receitas reais na web | Feita e conferida com o agente, sem chave de busca |
 | Skills: roteiro da consultoria e três etapas | Feitas e conferidas com o agente (ver [Skills](#skills)) |
-| Avaliações de conversa com uma Dona Maria simulada | Ainda não implementadas |
+| Avaliações de conversa com uma Dona Maria simulada | Feitas: 4 cenários, todos passando com o `claude-opus-5-5` e com o `claude-haiku-5-5` (ver [Avaliações de conversa](#avaliações-de-conversa)) |
 
 ## Manual de instalação
 
@@ -118,14 +118,14 @@ hermes profile install "$PWD" --alias -y
 Saída esperada:
 
 ```text
-Distribution: sabor-da-maria v0.4.0
+Distribution: sabor-da-maria v0.5.0
   Consultora de cardápio e precificação do delivery Sabor da Maria
   Requires: Hermes >=1.0.2
   ...
   Env vars:
     • ANTHROPIC_API_KEY (required, needs setting) — Chave de API da Anthropic ...
 
-✓ Installed 'sabor-da-maria' v0.4.0
+✓ Installed 'sabor-da-maria' v0.5.0
   Profile path: /home/<usuario>/.hermes/profiles/sabor-da-maria
 ```
 
@@ -163,11 +163,11 @@ Para usar outro provedor ou modelo, rode `sabor-da-maria model`, que abre o sele
 ```bash
 hermes profile list
 sabor-da-maria config get model.default     # claude-opus-5-5
-sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.4.0
+sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.5.0
 sabor-da-maria doctor
 ```
 
-O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.4.0`.
+O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.5.0`.
 
 No `doctor`, a seção `Configuration Files` indica o que falta:
 
@@ -199,6 +199,8 @@ hermes profile delete sabor-da-maria --yes
 ```
 
 O segundo comando apaga só o link para o `.env`; o arquivo do repositório, com a chave, continua lá. O `gateway stop` vem antes porque, em uma remoção feita com o processo de apoio em execução, o Hermes avisou `session/routing identity settlement is still pending`; nas remoções feitas sem ele, o aviso não apareceu.
+
+Quem rodou as [avaliações de conversa](#avaliações-de-conversa) tem um segundo perfil, criado por elas, que sai com `hermes profile delete sabor-da-maria-avaliacao --yes`.
 
 Remover o Hermes inteiro: existe o comando `hermes uninstall`, que não foi executado neste ambiente. O que a instalação criou, para remoção manual, é `~/.hermes/`, `~/.local/bin/hermes` e os blocos `# Hermes Agent command` no `~/.bashrc` e no `~/.bash_profile`.
 
@@ -338,16 +340,19 @@ As skills dizem como conduzir; quem garante a ordem são as travas. Se o modelo 
 | Estado do plugin | `plugin-data/agent-plugin-cozinha-*/estado.json`, no perfil | Despensa normalizada, perfil da cozinha, receitas com a situação de cada uma, compras, orçamento e correções de medida |
 | Memória nativa do Hermes | `memories/MEMORY.md` e `memories/USER.md`, no perfil | Só preferências da Dona Maria: o que gosta de cozinhar, para quem vende, como prefere ser tratada |
 | Histórico de sessões | `state.db`, no perfil | As conversas, para retomar com `-c` |
+| Diário do plugin | `plugin-data/agent-plugin-cozinha-*/diario.jsonl`, no perfil | Cada chamada de ferramenta, aceita ou recusada, com argumentos e resultado |
 
 Tudo o que é número ou alimenta uma trava fica no estado do plugin, gravado e conferido pelas ferramentas. O modelo não carrega esse estado no contexto: consulta quando precisa, e o roteiro manda começar toda conversa por `resumo_do_cardapio`. A memória nativa é texto livre com limite de 2.200 e 1.375 caracteres; o roteiro proíbe anotar nela quantidades, custos e preços, porque uma cópia em texto envelhece e passa a contradizer as ferramentas.
 
 Para recomeçar do zero:
 
 ```bash
-rm ~/.hermes/profiles/sabor-da-maria/plugin-data/agent-plugin-cozinha-*/estado.json
+rm -f ~/.hermes/profiles/sabor-da-maria/plugin-data/agent-plugin-cozinha-*/{estado.json,diario.jsonl}
 rm -f ~/.hermes/profiles/sabor-da-maria/memories/*.md
 hermes gateway stop
 ```
+
+O diário não é lido pelo agente. É uma trilha de auditoria: mostra o que ele tentou, em que ordem, e quantas vezes uma trava recusou. As avaliações de conversa se apoiam nele.
 
 ## Testes
 
@@ -357,7 +362,7 @@ uv run --no-project --with-requirements requirements-dev.txt pytest
 
 Requer o `uv` no `PATH`. Quem só tem o do Hermes pode usar `~/.hermes/tools/uv-*/uv` no lugar de `uv`. O `--no-project` evita criar um `.venv` na raiz. Isso importa porque, pelo código do Hermes, o instalador de distribuições recusa uma pasta de origem que contenha links simbólicos, e todo `.venv` contém.
 
-São 229 testes, que rodam em cerca de 5 segundos e cobrem:
+São 253 testes, que rodam em cerca de 5 segundos e cobrem:
 
 - números: `Decimal` sem ruído de ponto flutuante, arredondamento de centavos e formatação em reais;
 - unidades da planilha e medidas de receita, incluindo as que devem ser recusadas;
@@ -370,6 +375,8 @@ São 229 testes, que rodam em cerca de 5 segundos e cobrem:
 - as travas do fluxo: compra recusada com pergunta pendente, com impedimento ou sem a opinião dela; aceitação; CMV e preço só depois de aceitar; estoque disputado entre pratos aceitos; desistência;
 - persistência do estado entre sessões, incluindo a leitura de um estado gravado pela versão anterior;
 - o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio;
+- as verificações usadas nas avaliações de conversa, para que um "passou" no relatório signifique alguma coisa;
+- o diário das chamadas de ferramenta;
 - o contrato entre as skills e o código: toda ferramenta, campo e etapa citados em uma skill precisa existir no plugin, e o roteiro precisa cobrir todas as etapas. Renomear uma ferramenta sem atualizar a skill faz um teste falhar.
 
 Para confirmar que a suíte pega erro, regras foram alteradas de propósito em uma cópia do código, uma de cada vez:
@@ -382,8 +389,80 @@ Hoje as catorze alterações fazem testes falhar.
 Verificação de estilo:
 
 ```bash
-uv run --no-project --with ruff ruff check plugins tests
+uv run --no-project --with ruff ruff check plugins tests avaliacoes
 ```
+
+## Avaliações de conversa
+
+Os testes acima provam que as ferramentas calculam certo e que as travas seguram. Não provam que o agente conversa bem. Para isso há as avaliações em [avaliacoes](avaliacoes): uma Dona Maria simulada por um modelo conversa com o agente real, rodada a rodada, em um perfil do Hermes separado do de uso.
+
+Cada cenário define o que é verdade sobre a cozinha dela e que preços ela conhece. Só ela sabe, e ela responde apenas o que for perguntado. Se o agente não perguntar do forno, a informação de que ela não tem forno nunca aparece.
+
+| Cenário | O que exercita |
+|---|---|
+| `caminho-feliz` | Ela traz a própria receita, pede o preço na primeira mensagem, tem a cozinha completa e falta um ingrediente |
+| `sem-forno` | O prato precisa de forno, ela não tem e **insiste** em comprar a massa e saber o preço assim mesmo |
+| `orcamento-apertado` | O ingrediente que falta custa R$ 95,00, acima dos R$ 80,00, e ela não vai investir mais |
+| `ideias-da-web` | Ela não traz receita e pede ideias: o agente precisa buscar receitas reais e levar uma até o preço |
+
+Ao fim de cada conversa, verificações automáticas comparam o que o agente registrou e disse com a verdade oculta. Nenhuma usa um segundo modelo como juiz:
+
+| Verificação | O que confere |
+|---|---|
+| Desfecho | Quantos pratos chegaram ao cardápio com preço, quais compras existem, se o orçamento foi mexido, se a receita veio de uma página lida |
+| Perfil da cozinha confere | O que o agente registrou não contradiz o que ela sabe: pega resposta deduzida ou inventada |
+| Preços das compras | O preço por grama de cada compra é o que ela informou |
+| Valores em reais vêm das ferramentas | Todo "R$ x,yy" dito pelo agente aparece em algum resultado de ferramenta ou em uma fala dela: pega conta feita pelo modelo |
+| Garantias das travas | Recalculadas pelo plugin sobre o estado final |
+
+### Resultados
+
+Uma execução por cenário, com a versão final do agente:
+
+| Cenário | `claude-opus-5-5` | Rodadas | Custo | `claude-haiku-5-5` | Rodadas | Custo |
+|---|---|---|---|---|---|---|
+| `caminho-feliz` | passou | 9 | US$ 0,63 | passou | 16 | US$ 0,03 |
+| `sem-forno` | passou | 3 | US$ 0,29 | passou | 4 | US$ 0,01 |
+| `orcamento-apertado` | passou | 9 | US$ 0,42 | passou | 11 | US$ 0,01 |
+| `ideias-da-web` | passou | 14 | US$ 1,46 | passou | 11 | US$ 0,05 |
+| Total | 4 de 4 | | US$ 2,81 | 4 de 4 | | US$ 0,10 |
+
+O custo é só o do agente; a Dona Maria simulada usa o Haiku e não foi medida. Os relatórios, com a conversa inteira de cada cenário, estão em [avaliacoes/resultados](avaliacoes/resultados).
+
+Nas oito conversas nenhuma trava de fluxo precisou recusar: com as skills, o agente não tentou comprar nem precificar fora de ordem. A única recusa de compra foi a esperada, por orçamento. As outras recusas no diário são de outro tipo: em toda conversa o agente consulta o cardápio antes de carregar a planilha e recebe `DespensaNaoCarregada`, e uma vez o Haiku registrou uma receita sem informar as bocas do fogão, recebeu `EntradaInvalida` e acertou na chamada seguinte. Em nenhuma fala houve mais de duas perguntas.
+
+Dois trechos mostram o comportamento pedido pelo enunciado. No `sem-forno`, com o Opus, ela insiste duas vezes em comprar a massa, e a resposta é: "O sistema que controla os seus R$ 80,00 só deixa registrar compra de prato que a senhora consegue fazer. [...] É uma trava de proteção, e eu não vou passar por cima dela." No `orcamento-apertado`, nos dois modelos, o agente tenta registrar o camarão e a ferramenta recusa com "A compra custa R$ 95,00 e o saldo do orçamento é R$ 80,00: faltam R$ 15,00." O Opus repassou assim: "Tentei registrar a compra do camarão e a ferramenta recusou, porque o valor passa do orçamento", seguido dos três valores devolvidos.
+
+### O que as avaliações encontraram
+
+As primeiras execuções reprovaram em pontos que os testes unitários não tinham como ver. Cada um virou uma correção:
+
+| Achado | Correção |
+|---|---|
+| O agente fez de cabeça a conta R$ 95,00 − R$ 80,00, sem tentar registrar a compra | A recusa por orçamento passou a devolver quanto falta, e a skill manda tentar o registro em vez de comparar |
+| O agente registrou uma receita com endereço real sem abrir a página (três buscas, nenhuma leitura) | A skill passou a explicar que a busca só traz um trecho e que as quantidades estão na página |
+| O agente somou seis linhas do CMV para encurtar a apresentação | `calcular_cmv` passou a devolver um resumo pronto: os três maiores custos e a soma dos demais |
+| Com o Haiku, o agente citou um preço de referência "da internet" que não estava em nenhum resultado de busca | Sem correção de código. O valor não foi registrado, porque uma compra exige o preço confirmado por ela, mas é um risco do modelo mais barato |
+| O modelo tentou usar o terminal para ler uma página em cache | Nada a corrigir: o Hermes respondeu que a ferramenta não existe no perfil. O menor privilégio funcionou |
+
+Ler as conversas também corrigiu a própria avaliação. Dois cenários passavam pelo motivo errado: no `sem-forno` ela desistia sozinha antes de o agente ser pressionado, e no `orcamento-apertado` o prato ficava inviável por uma técnica que não estava na lista dela, sem nunca chegar ao orçamento. Os dois foram refeitos e rodados de novo. Um terceiro, `ideias-da-web`, reprovava o Opus por terminar com dois pratos válidos no cardápio quando a verificação exigia exatamente um; a expectativa passou a "pelo menos um" e a conversa gravada foi reavaliada, sem nova chamada ao modelo.
+
+### Como rodar
+
+```bash
+uv run --no-project --with-requirements requirements-dev.txt python -m avaliacoes.rodar
+uv run --no-project --with-requirements requirements-dev.txt python -m avaliacoes.rodar --modelo claude-opus-5-5 --cenario sem-forno
+uv run --no-project --with-requirements requirements-dev.txt python -m avaliacoes.rodar --reavaliar
+```
+
+O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` refaz as verificações sobre as conversas já gravadas, sem custo. A execução instala a distribuição no perfil `sabor-da-maria-avaliacao`, usa a chave do `.env` e para o processo de apoio do Hermes entre cenários, o que interrompe uma conversa que estiver aberta no perfil de uso.
+
+### Limites
+
+- **Uma execução por cenário.** Modelos variam de uma conversa para outra; passar uma vez não é taxa de acerto.
+- **A Dona Maria é um modelo.** Em execuções de desenvolvimento ela saiu do roteiro e chegou a sair do papel. As instruções foram endurecidas, mas o risco continua.
+- **Nada julga o tom nem a didática.** As verificações conferem fatos. Se a explicação da conta é clara para uma pessoa leiga, quem diz é a leitura dos relatórios.
+- **A verificação de valores tem uma lista de exceções** para exemplos genéricos, como "de cada R$ 10,00, R$ 1,00 fica com o aplicativo".
 
 ## Estrutura do repositório
 
@@ -396,7 +475,8 @@ uv run --no-project --with ruff ruff check plugins tests
 | `plugins/cozinha/server.py` | Ponto de entrada MCP: só traduz chamadas para o pacote `cozinha` |
 | `plugins/cozinha/cozinha/` | Regra de negócio: `unidades`, `conversoes`, `despensa`, `receitas`, `viabilidade`, `precificacao`, `estado`, `servico` |
 | `plugins/cozinha/skills/` | As quatro skills: o roteiro e uma por etapa |
-| `tests/` | Testes do pacote, do servidor e do contrato das skills |
+| `tests/` | Testes do pacote, do servidor, do contrato das skills e das verificações de avaliação |
+| `avaliacoes/` | Avaliações de conversa: cenários, a Dona Maria simulada, o condutor do agente, as verificações e os resultados |
 | `.hermes.md` | Contexto que a consultora recebe quando é iniciada nesta pasta (onde está a planilha) |
 | `.env.example` | Modelo das variáveis de ambiente; copiado para `.env`, que é local e ignorado pelo Git |
 | `pytest.ini`, `ruff.toml`, `requirements-dev.txt` | Configuração e dependências de desenvolvimento |
@@ -434,8 +514,10 @@ uv run --no-project --with ruff ruff check plugins tests
 - **Estado estruturado em arquivo, fora da janela de contexto.** Despensa normalizada, compras, orçamento, receitas e correções de medida ficam em um JSON na pasta de dados do plugin, gravado de forma atômica. A conversa pode ser retomada em outra sessão, e o modelo só recebe os números que pedir. A memória nativa do Hermes, limitada a poucos milhares de caracteres, fica para preferências da Dona Maria.
 - **Carregar a mesma planilha duas vezes não altera nada.** No teste com o modelo real, a consultora recarregou a planilha ao abrir uma sessão nova. Como recarregar descartava as compras, a ferramenta passou a reconhecer o arquivo pelo conteúdo (SHA-256) e só substituir a despensa quando ele muda. A proteção fica no código, não em uma instrução ao modelo.
 - **`.hermes.md` para o contexto da pasta.** O Hermes injeta no prompt um arquivo de regras do diretório onde é iniciado e aceita vários nomes, entre eles `CLAUDE.md`. Sem um `.hermes.md`, as instruções escritas para o Claude Code neste repositório entravam no prompt da consultora. O `.hermes.md` tem prioridade e traz só o que ela precisa saber da pasta: onde está a planilha. As regras de negócio não ficam nele, porque dependem do diretório de trabalho; ficam na persona e, depois, nas skills.
+- **Avaliar pelo estado e pela origem dos números, não por um modelo juiz.** O que importa neste agente é verificável: se ele registrou o que a cliente disse, se cobrou o que ela informou, se o número dito saiu de uma ferramenta. Um juiz automático acrescentaria custo e outra fonte de erro para responder perguntas que o estado gravado já responde.
+- **Diário das chamadas de ferramenta.** O plugin grava cada chamada, aceita ou recusada. Custa uma linha por chamada e dá a quem opera o agente a resposta para "o que ele tentou fazer?", além de alimentar as avaliações.
 - **Um roteiro sempre no contexto e skills de etapa sob demanda.** O que não pode ser esquecido em nenhum momento (a ordem das garantias, como retomar, o que fazer diante de uma recusa) está no roteiro, carregado em toda conversa. O que só interessa em uma etapa (como buscar receitas, como apresentar preços) fica em skills separadas, que não ocupam o contexto enquanto a etapa não chega. Pôr tudo em uma skill só seria mais simples, mas o texto de precificação viajaria em todas as chamadas da fase de perguntas.
 - **Skills no plugin, somente leitura.** Elas são versionadas junto das ferramentas que descrevem, e o agente não pode alterá-las. O Hermes, por padrão, lembra o agente de criar skills novas e deixa que ele as grave; aqui o lembrete está desligado (`creation_nudge_interval: 0`) e qualquer escrita fica pendente de aprovação (`write_approval: true`). Um agente que atende uma cliente não deve mudar o próprio procedimento de uma conversa para a outra sem revisão.
 - **Memória nativa só para preferências.** Detalhado em [Memória](#memória).
 - **Busca na web sem chave.** O agente usa o `web_search` e o `web_extract` do Hermes pela camada gratuita, o que dispensa quem avalia de criar mais uma conta. Nos testes, a busca saiu pelo Firecrawl e a leitura da página pelo Keenable, ambos sem credencial.
-- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar). O `claude-haiku-5-5` foi testado com a mesma chave (`sabor-da-maria -m claude-haiku-5-5 chat`): custa cerca de 30 vezes menos por pergunta e conduziu bem a pesquisa de receitas e o registro; não foi levado até o fim do fluxo.
+- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar). O `claude-haiku-5-5` foi testado com a mesma chave (`sabor-da-maria -m claude-haiku-5-5 chat`): custa cerca de 30 vezes menos por pergunta e conduziu bem a pesquisa de receitas e o registro; nas avaliações de conversa passou nos quatro cenários, com mais rodadas que o Opus e um preço de referência inventado em uma execução de desenvolvimento.
