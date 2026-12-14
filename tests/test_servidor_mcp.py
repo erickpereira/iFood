@@ -137,3 +137,25 @@ def test_argumento_fora_do_esquema_e_barrado_pelo_protocolo(tmp_path, planilha):
 
     for resultado in _sessao(tmp_path, roteiro):
         assert resultado.is_error
+
+
+def test_toda_chamada_vai_para_o_diario_inclusive_as_recusadas(tmp_path, planilha):
+    from cozinha import diario
+
+    async def roteiro(chamar, cliente):
+        await chamar("consultar_despensa")
+        await chamar("carregar_despensa", caminho=str(planilha))
+        await chamar("registrar_receita", nome="Arroz doce", rendimento_porcoes=6, ingredientes=ARROZ_DOCE, **REQUISITOS_SIMPLES)
+        await chamar("calcular_cmv", receita_id="arroz-doce")
+
+    _sessao(tmp_path, roteiro)
+    registros = diario.ler(tmp_path / "dados")
+    assert [(r["ferramenta"], r["ok"], r["erro"]) for r in registros] == [
+        ("consultar_despensa", False, "DespensaNaoCarregada"),
+        ("carregar_despensa", True, None),
+        ("registrar_receita", True, None),
+        ("calcular_cmv", False, "PratoNaoLiberado"),
+    ]
+    assert registros[1]["argumentos"]["posicionais"] == [str(planilha)]
+    assert registros[2]["resultado"]["custo_dos_ingredientes"]["soma"] == "R$ 6,74"
+    assert all(r["quando"].endswith("+00:00") for r in registros)

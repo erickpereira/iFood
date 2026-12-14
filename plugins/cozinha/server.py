@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp.server.mcpserver import MCPServer  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
+from cozinha import diario  # noqa: E402
 from cozinha.erros import ErroCozinha  # noqa: E402
 from cozinha.servico import Cozinha  # noqa: E402
 
@@ -82,11 +83,14 @@ def criar_servidor(dir_dados: Path | str) -> MCPServer:
     servidor = MCPServer("cozinha", instructions=INSTRUCOES)
 
     def executar(operacao, *argumentos, **nomeados) -> dict[str, Any]:
-        """Erros de domínio viram uma resposta que o agente consegue ler e agir, não uma exceção."""
+        """Erros de domínio viram uma resposta que o agente consegue ler e agir, não uma exceção.
+        Toda chamada, aceita ou recusada, vai para o diário."""
         try:
-            return operacao(*argumentos, **nomeados)
+            resultado = operacao(*argumentos, **nomeados)
         except ErroCozinha as erro:
-            return erro.como_dict()
+            resultado = erro.como_dict()
+        diario.anotar(dir_dados, operacao.__name__, {"posicionais": list(argumentos), **nomeados}, resultado)
+        return resultado
 
     def respostas(lista: list[Resposta] | None) -> list[dict] | None:
         return None if lista is None else [item.model_dump() for item in lista]

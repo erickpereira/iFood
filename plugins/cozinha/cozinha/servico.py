@@ -463,11 +463,12 @@ class Cozinha:
         receita = receita_da_compra.id
         if preco > self.estado.saldo:
             raise OrcamentoInsuficiente(
-                f"A compra custa {brl(preco)} e o saldo do orçamento é {brl(self.estado.saldo)}.",
+                f"A compra custa {brl(preco)} e o saldo do orçamento é {brl(self.estado.saldo)}: faltam {brl(preco - self.estado.saldo)}.",
                 como_resolver=(
                     "Reduza a compra ou escolha outro prato. Se a Dona Maria decidir investir mais, "
                     "registre o novo valor com definir_orcamento."
                 ),
+                faltam=brl(preco - self.estado.saldo),
                 **self._orcamento(),
             )
         item = catalogo.encontrar(nome)
@@ -788,8 +789,22 @@ class Cozinha:
             "cmv_por_porcao": brl(porcao),
             "cmv_por_porcao_valor": _valor(porcao),
             "conta_por_porcao": f"{brl(total)} ÷ {receita.rendimento} porções = {brl(porcao)}",
+            "resumo": self._resumo_do_cmv(analise),
             "aproximacoes": _sem_repetir(linha.aproximacao for linha in analise.linhas),
         }
+
+    @staticmethod
+    def _resumo_do_cmv(analise: Analise) -> dict:
+        """Os três maiores custos e a soma dos demais, para uma apresentação curta sem conta de cabeça."""
+        com_custo = sorted((linha for linha in analise.linhas if linha.custo), key=lambda linha: linha.custo, reverse=True)
+        maiores, demais = com_custo[:3], com_custo[3:]
+        resumo: dict = {"maiores_custos": [{"ingrediente": linha.item.nome, "custo": brl(linha.custo)} for linha in maiores]}
+        if demais:
+            resumo["demais_ingredientes"] = {
+                "ingredientes": [linha.item.nome for linha in demais],
+                "soma": brl(sum((linha.custo for linha in demais), Decimal(0))),
+            }
+        return resumo
 
     @staticmethod
     def _cenario(cenario: precificacao.Cenario) -> dict:

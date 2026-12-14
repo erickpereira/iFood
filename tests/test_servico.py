@@ -99,6 +99,9 @@ def test_cmv_do_arroz_doce_feito_so_com_a_despensa(equipada):
     assert cmv["cmv_por_porcao"] == "R$ 1,12"  # 6,74 ÷ 6 = 1,1233
     assert cmv["conta_por_porcao"] == "R$ 6,74 ÷ 6 porções = R$ 1,12"
     assert cmv["linhas"][0]["conta"] == "185 g × R$ 4,98/kg = R$ 0,92"
+    # Resumo pronto para uma apresentação curta: os três maiores e a soma dos demais (só a canela; o sal é a gosto).
+    assert [linha["ingrediente"] for linha in cmv["resumo"]["maiores_custos"]] == ["Leite integral", "Arroz branco tipo 1", "Açúcar"]
+    assert cmv["resumo"]["demais_ingredientes"] == {"ingredientes": ["Canela em pó"], "soma": "R$ 0,05"}
     assert "1 xícara de Arroz branco tipo 1 ≈ 185 g" in cmv["aproximacoes"]
 
 
@@ -131,6 +134,13 @@ def test_compra_complementar_entra_no_cmv_so_pela_fracao_usada(equipada):
     assert por_ingrediente["Cebola"]["custo"] == "R$ 0,60"  # 1 un ≈ 150 g × 4,00/kg
     assert cmv["cmv_total"] == "R$ 11,10"
     assert cmv["cmv_por_porcao"] == "R$ 2,78"  # 2,775 arredonda para cima
+    assert cmv["resumo"] == {  # só três ingredientes: não há "demais" a somar
+        "maiores_custos": [
+            {"ingrediente": "Peito de frango", "custo": "R$ 7,00"},
+            {"ingrediente": "Creme de leite", "custo": "R$ 3,50"},
+            {"ingrediente": "Cebola", "custo": "R$ 0,60"},
+        ]
+    }
 
 
 def test_estoque_insuficiente_diz_quanto_falta(cozinha):
@@ -225,6 +235,8 @@ def test_compra_que_nao_cabe_no_orcamento_e_recusada_sem_alterar_nada(com_prato)
     with pytest.raises(OrcamentoInsuficiente) as erro:
         cozinha.registrar_compra("Camarão", 1, "kg", 80.01, prato)
     assert erro.value.detalhes["saldo"] == "R$ 80,00"
+    assert erro.value.detalhes["faltam"] == "R$ 0,01"  # a diferença vem pronta: o agente não precisa subtrair
+    assert "faltam R$ 0,01" in erro.value.mensagem
     assert cozinha.estado.compras == []
     assert cozinha.estado.saldo == 80
     assert cozinha.registrar_compra("Camarão", 1, "kg", 80.00, prato)["saldo"] == "R$ 0,00"  # exatamente o limite cabe

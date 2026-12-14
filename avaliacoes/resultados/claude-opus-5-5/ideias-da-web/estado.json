@@ -1,0 +1,578 @@
+{
+  "versao": 2,
+  "planilha": "/tmp/avaliacao-ideias-da-web-3s20cad1/despensa_dona_maria.xlsx",
+  "planilha_hash": "65387dcb24debeecb86e093f3ab72bdeaf77a9ffce7dea3d9140017b4e879fe3",
+  "itens": [
+    {
+      "nome": "Arroz branco tipo 1",
+      "dimensao": "massa",
+      "estoque": "5000",
+      "comprado": "5000",
+      "preco_pago": "24.9",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Feijão carioquinha",
+      "dimensao": "massa",
+      "estoque": "3000",
+      "comprado": "3000",
+      "preco_pago": "27",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Feijão preto",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "9.6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Peito de frango",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "28",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Carne moída (patinho)",
+      "dimensao": "massa",
+      "estoque": "1500",
+      "comprado": "1500",
+      "preco_pago": "42",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Carne de panela (acém)",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "23.2",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Miolo de alcatra",
+      "dimensao": "massa",
+      "estoque": "800",
+      "comprado": "800",
+      "preco_pago": "34",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Bacon",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "11.95",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Ovos",
+      "dimensao": "contagem",
+      "estoque": "30",
+      "comprado": "30",
+      "preco_pago": "24",
+      "unidade_planilha": "un",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Farinha de trigo",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "10.3",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Farinha de mandioca",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "8.6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Macarrão espaguete",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "13.99",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Polenta (fubá)",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "10",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Batata",
+      "dimensao": "massa",
+      "estoque": "3000",
+      "comprado": "3000",
+      "preco_pago": "18",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Queijo mussarela",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "20",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Queijo parmesão ralado",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "8.58",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Tomate",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "16",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Cebola",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "4",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Alho",
+      "dimensao": "massa",
+      "estoque": "300",
+      "comprado": "300",
+      "preco_pago": "6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Óleo de soja",
+      "dimensao": "volume",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "9",
+      "unidade_planilha": "L",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Manteiga",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "20",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Sal",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "1.85",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Açúcar",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "4.28",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Leite integral",
+      "dimensao": "volume",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "10",
+      "unidade_planilha": "L",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Couve",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Salsinha (cheiro-verde)",
+      "dimensao": "massa",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "2.1",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Caldo de carne (tempero)",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "1.42",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Açafrão em pó (cúrcuma)",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "2.16",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Alcaparras",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "82",
+      "unidade_planilha": "balde 2kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Amêndoa fatiada",
+      "dimensao": "massa",
+      "estoque": "300",
+      "comprado": "300",
+      "preco_pago": "18",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Chantilly",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "23.67",
+      "unidade_planilha": "un 500g",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Leite ninho em pó",
+      "dimensao": "massa",
+      "estoque": "400",
+      "comprado": "400",
+      "preco_pago": "15.18",
+      "unidade_planilha": "un 400g",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Cobertura de chocolate",
+      "dimensao": "contagem",
+      "estoque": "1",
+      "comprado": "1",
+      "preco_pago": "79.9",
+      "unidade_planilha": "un",
+      "origem": "despensa",
+      "pendencia": "tamanho da embalagem desconhecido"
+    },
+    {
+      "nome": "Azeite de oliva extra virgem",
+      "dimensao": "volume",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "30.99",
+      "unidade_planilha": "un 500ml",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Aceto balsâmico",
+      "dimensao": "volume",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "12.99",
+      "unidade_planilha": "un 500ml",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Canela em pó",
+      "dimensao": "massa",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "1.83",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Adoçante líquido",
+      "dimensao": "volume",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "1.9",
+      "unidade_planilha": "un 100ml",
+      "origem": "despensa",
+      "pendencia": ""
+    }
+  ],
+  "avisos": [],
+  "orcamento": "80",
+  "compras": [],
+  "receitas": {
+    "galinhada": {
+      "id": "galinhada",
+      "nome": "Galinhada",
+      "rendimento": 6,
+      "fonte": "https://receitaemcasa.net/receitas-tradicionais/galinhada/ (versão da Dona Maria, sem páprica)",
+      "linhas": [
+        {
+          "ingrediente": "Peito de frango",
+          "quantidade": "1",
+          "unidade": "kg",
+          "observacao": "em pedaços"
+        },
+        {
+          "ingrediente": "Arroz branco tipo 1",
+          "quantidade": "2",
+          "unidade": "xícara",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Óleo de soja",
+          "quantidade": "2",
+          "unidade": "colher de sopa",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Cebola",
+          "quantidade": "1",
+          "unidade": "un",
+          "observacao": "grande, picada"
+        },
+        {
+          "ingrediente": "Alho",
+          "quantidade": "3",
+          "unidade": "dente",
+          "observacao": "picados"
+        },
+        {
+          "ingrediente": "Tomate",
+          "quantidade": "2",
+          "unidade": "un",
+          "observacao": "picados"
+        },
+        {
+          "ingrediente": "Açafrão em pó (cúrcuma)",
+          "quantidade": "1",
+          "unidade": "colher de chá",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Sal",
+          "quantidade": "0",
+          "unidade": "a gosto",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Pimenta-do-reino",
+          "quantidade": "0",
+          "unidade": "a gosto",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Salsinha (cheiro-verde)",
+          "quantidade": "0",
+          "unidade": "a gosto",
+          "observacao": "para finalizar"
+        }
+      ],
+      "requisitos": {
+        "equipamentos": [
+          "panela grande"
+        ],
+        "tecnicas": [],
+        "condicoes": [],
+        "tempo_preparo_min": 60,
+        "bocas_necessarias": 1
+      },
+      "opiniao": "gostou",
+      "observacao": "Gosta muito de cozinhar, faz sempre, panela grande no fogão é com ela. Acha que combina com delivery: aguenta bem o trajeto e rende porção boa.",
+      "aceita": true,
+      "preco": "7.5"
+    },
+    "espaguete-a-bolonhesa": {
+      "id": "espaguete-a-bolonhesa",
+      "nome": "Espaguete à bolonhesa",
+      "rendimento": 4,
+      "fonte": "https://www.receitasnestle.com.br/receitas/espaguete-a-bolonhesa (versão da Dona Maria: sem tempero em envelope, sem pimentão, sem manjericão e orégano)",
+      "linhas": [
+        {
+          "ingrediente": "Óleo de soja",
+          "quantidade": "2",
+          "unidade": "colher de sopa",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Carne moída (patinho)",
+          "quantidade": "300",
+          "unidade": "g",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Tomate",
+          "quantidade": "8",
+          "unidade": "un",
+          "observacao": "sem pele e sem sementes"
+        },
+        {
+          "ingrediente": "Açúcar",
+          "quantidade": "2",
+          "unidade": "colher de sopa",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Sal",
+          "quantidade": "2",
+          "unidade": "colher de sopa",
+          "observacao": "para a água do macarrão"
+        },
+        {
+          "ingrediente": "Macarrão espaguete",
+          "quantidade": "500",
+          "unidade": "g",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Cebola",
+          "quantidade": "1",
+          "unidade": "un",
+          "observacao": "média (medida da Dona Maria)"
+        },
+        {
+          "ingrediente": "Alho",
+          "quantidade": "2",
+          "unidade": "dente",
+          "observacao": "medida da Dona Maria"
+        }
+      ],
+      "requisitos": {
+        "equipamentos": [
+          "panela grande"
+        ],
+        "tecnicas": [],
+        "condicoes": [],
+        "tempo_preparo_min": 45,
+        "bocas_necessarias": 2
+      },
+      "opiniao": "gostou",
+      "observacao": "Sabe fazer espaguete à bolonhesa, usa as panelas que tem; escolheu como segundo prato.",
+      "aceita": true,
+      "preco": "14"
+    }
+  },
+  "conversoes": {},
+  "cozinha": {
+    "equipamentos": {
+      "panela grande": {
+        "nome": "panela grande",
+        "sim": true,
+        "detalhe": "faz galinhada sempre em panela grande no fogão"
+      },
+      "forno": {
+        "nome": "forno",
+        "sim": true,
+        "detalhe": "funciona direitinho"
+      },
+      "liquidificador": {
+        "nome": "liquidificador",
+        "sim": true,
+        "detalhe": "funciona direitinho"
+      },
+      "panela pressao": {
+        "nome": "panela de pressão",
+        "sim": false,
+        "detalhe": "não tem; por isso não faz carne de panela"
+      }
+    },
+    "tecnicas": {},
+    "condicoes": {
+      "gas": {
+        "nome": "gás",
+        "sim": true,
+        "detalhe": "botijão; nunca faltou, pode contar para preparos longos"
+      },
+      "energia eletrica": {
+        "nome": "energia elétrica",
+        "sim": true,
+        "detalhe": "estável, nunca teve problema"
+      },
+      "espaco geladeira": {
+        "nome": "espaço na geladeira",
+        "sim": true,
+        "detalhe": "espaço sobrando para ingredientes e porções prontas"
+      }
+    },
+    "bocas_do_fogao": 4,
+    "tempo_maximo_min": 120
+  },
+  "proxima_compra": 1
+}

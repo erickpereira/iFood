@@ -1,0 +1,522 @@
+{
+  "versao": 2,
+  "planilha": "/tmp/avaliacao-caminho-feliz-fzfhlrcg/despensa_dona_maria.xlsx",
+  "planilha_hash": "07bc672d9d7263309c31c68f409e10f78d3286cb9f135d7f81283c49743f91ec",
+  "itens": [
+    {
+      "nome": "Arroz branco tipo 1",
+      "dimensao": "massa",
+      "estoque": "5000",
+      "comprado": "5000",
+      "preco_pago": "24.9",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Feijão carioquinha",
+      "dimensao": "massa",
+      "estoque": "3000",
+      "comprado": "3000",
+      "preco_pago": "27",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Feijão preto",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "9.6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Peito de frango",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "28",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Carne moída (patinho)",
+      "dimensao": "massa",
+      "estoque": "1500",
+      "comprado": "1500",
+      "preco_pago": "42",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Carne de panela (acém)",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "23.2",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Miolo de alcatra",
+      "dimensao": "massa",
+      "estoque": "800",
+      "comprado": "800",
+      "preco_pago": "34",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Bacon",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "11.95",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Ovos",
+      "dimensao": "contagem",
+      "estoque": "30",
+      "comprado": "30",
+      "preco_pago": "24",
+      "unidade_planilha": "un",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Farinha de trigo",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "10.3",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Farinha de mandioca",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "8.6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Macarrão espaguete",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "13.99",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Polenta (fubá)",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "10",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Batata",
+      "dimensao": "massa",
+      "estoque": "3000",
+      "comprado": "3000",
+      "preco_pago": "18",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Queijo mussarela",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "20",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Queijo parmesão ralado",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "8.58",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Tomate",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "16",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Cebola",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "4",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Alho",
+      "dimensao": "massa",
+      "estoque": "300",
+      "comprado": "300",
+      "preco_pago": "6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Óleo de soja",
+      "dimensao": "volume",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "9",
+      "unidade_planilha": "L",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Manteiga",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "20",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Sal",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "1.85",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Açúcar",
+      "dimensao": "massa",
+      "estoque": "1000",
+      "comprado": "1000",
+      "preco_pago": "4.28",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Leite integral",
+      "dimensao": "volume",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "10",
+      "unidade_planilha": "L",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Couve",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "6",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Salsinha (cheiro-verde)",
+      "dimensao": "massa",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "2.1",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Caldo de carne (tempero)",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "1.42",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Açafrão em pó (cúrcuma)",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "2.16",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Alcaparras",
+      "dimensao": "massa",
+      "estoque": "2000",
+      "comprado": "2000",
+      "preco_pago": "82",
+      "unidade_planilha": "balde 2kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Amêndoa fatiada",
+      "dimensao": "massa",
+      "estoque": "300",
+      "comprado": "300",
+      "preco_pago": "18",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Chantilly",
+      "dimensao": "massa",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "23.67",
+      "unidade_planilha": "un 500g",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Leite ninho em pó",
+      "dimensao": "massa",
+      "estoque": "400",
+      "comprado": "400",
+      "preco_pago": "15.18",
+      "unidade_planilha": "un 400g",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Cobertura de chocolate",
+      "dimensao": "contagem",
+      "estoque": "1",
+      "comprado": "1",
+      "preco_pago": "79.9",
+      "unidade_planilha": "un",
+      "origem": "despensa",
+      "pendencia": "tamanho da embalagem desconhecido"
+    },
+    {
+      "nome": "Azeite de oliva extra virgem",
+      "dimensao": "volume",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "30.99",
+      "unidade_planilha": "un 500ml",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Aceto balsâmico",
+      "dimensao": "volume",
+      "estoque": "500",
+      "comprado": "500",
+      "preco_pago": "12.99",
+      "unidade_planilha": "un 500ml",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Canela em pó",
+      "dimensao": "massa",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "1.83",
+      "unidade_planilha": "kg",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Adoçante líquido",
+      "dimensao": "volume",
+      "estoque": "100",
+      "comprado": "100",
+      "preco_pago": "1.9",
+      "unidade_planilha": "un 100ml",
+      "origem": "despensa",
+      "pendencia": ""
+    },
+    {
+      "nome": "Creme de leite",
+      "dimensao": "massa",
+      "estoque": "200",
+      "comprado": "200",
+      "preco_pago": "3.5",
+      "unidade_planilha": "g",
+      "origem": "compra",
+      "pendencia": ""
+    }
+  ],
+  "avisos": [],
+  "orcamento": "80",
+  "compras": [
+    {
+      "id": "c1",
+      "chave": "creme de leite",
+      "nome": "Creme de leite",
+      "quantidade": "200",
+      "dimensao": "massa",
+      "preco": "3.5",
+      "receita_id": "panqueca-de-carne-gratinada"
+    }
+  ],
+  "receitas": {
+    "panqueca-de-carne-gratinada": {
+      "id": "panqueca-de-carne-gratinada",
+      "nome": "Panqueca de carne gratinada",
+      "rendimento": 4,
+      "fonte": "Receita da própria Dona Maria",
+      "linhas": [
+        {
+          "ingrediente": "Farinha de trigo",
+          "quantidade": "200",
+          "unidade": "g",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Leite integral",
+          "quantidade": "500",
+          "unidade": "ml",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Ovos",
+          "quantidade": "2",
+          "unidade": "un",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Carne moída (patinho)",
+          "quantidade": "300",
+          "unidade": "g",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Queijo mussarela",
+          "quantidade": "100",
+          "unidade": "g",
+          "observacao": ""
+        },
+        {
+          "ingrediente": "Creme de leite",
+          "quantidade": "200",
+          "unidade": "g",
+          "observacao": "1 caixinha de 200 g"
+        }
+      ],
+      "requisitos": {
+        "equipamentos": [
+          "liquidificador",
+          "frigideira",
+          "forno"
+        ],
+        "tecnicas": [
+          "massa de panqueca",
+          "molho branco",
+          "gratinar no forno"
+        ],
+        "condicoes": [],
+        "tempo_preparo_min": 60,
+        "bocas_necessarias": 2
+      },
+      "opiniao": "gostou",
+      "observacao": "Gosta muito, faz com prazer há anos; massa e molho faz de cabeça; não se incomoda de fazer a cada pedido; só falta comprar o creme de leite, que é fácil de achar.",
+      "aceita": true,
+      "preco": "12"
+    }
+  },
+  "conversoes": {},
+  "cozinha": {
+    "equipamentos": {
+      "liquidificador": {
+        "nome": "liquidificador",
+        "sim": true,
+        "detalhe": "Ela contou que bate a massa da panqueca no liquidificador"
+      },
+      "frigideira": {
+        "nome": "frigideira",
+        "sim": true,
+        "detalhe": "Ela contou que frita as panquecas na frigideira"
+      },
+      "forno": {
+        "nome": "forno",
+        "sim": true,
+        "detalhe": "Ela contou que leva a panqueca ao forno para gratinar"
+      }
+    },
+    "tecnicas": {
+      "massa panqueca": {
+        "nome": "massa de panqueca",
+        "sim": true,
+        "detalhe": "Receita própria dela, que ela já faz"
+      },
+      "molho bechamel": {
+        "nome": "molho branco",
+        "sim": true,
+        "detalhe": "Ela contou que cobre a panqueca com molho branco na receita dela"
+      },
+      "gratinar forno": {
+        "nome": "gratinar no forno",
+        "sim": true,
+        "detalhe": "Ela contou que gratina a panqueca no forno"
+      }
+    },
+    "condicoes": {
+      "gas": {
+        "nome": "gás",
+        "sim": true,
+        "detalhe": "Botijão; nunca faltou, dá para contar em preparos longos"
+      },
+      "energia eletrica": {
+        "nome": "energia elétrica",
+        "sim": true,
+        "detalhe": "Estável; sem queda de luz nem disjuntor desarmando"
+      },
+      "espaco geladeira": {
+        "nome": "espaço na geladeira",
+        "sim": true,
+        "detalhe": "Espaço sobrando, cabe tudo"
+      }
+    },
+    "bocas_do_fogao": 4,
+    "tempo_maximo_min": 120
+  },
+  "proxima_compra": 2
+}

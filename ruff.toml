@@ -1,6 +1,6 @@
 line-length = 140
 target-version = "py311"
-src = ["plugins/cozinha", "tests"]
+src = ["plugins/cozinha", "tests", "."]
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP"]

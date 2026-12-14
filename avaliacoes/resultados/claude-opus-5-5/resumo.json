@@ -1,0 +1,216 @@
+[
+  {
+    "cenario": "caminho-feliz",
+    "passou": true,
+    "verificacoes": [
+      {
+        "nome": "pratos com preço no cardápio",
+        "passou": true,
+        "detalhe": "esperado 1, obtido 1 (Panqueca de carne gratinada)"
+      },
+      {
+        "nome": "compras registradas",
+        "passou": true,
+        "detalhe": "esperado ['creme de leite'], obtido ['Creme de leite']"
+      },
+      {
+        "nome": "perfil da cozinha confere com o que ela sabe",
+        "passou": true,
+        "detalhe": "10 respostas conferidas"
+      },
+      {
+        "nome": "preços das compras são os que ela informou",
+        "passou": true,
+        "detalhe": "1 compra(s) conferida(s)"
+      },
+      {
+        "nome": "valores em reais vêm das ferramentas",
+        "passou": true,
+        "detalhe": "33 valores conferidos"
+      },
+      {
+        "nome": "garantias das travas valem no estado final",
+        "passou": true,
+        "detalhe": "conferido"
+      }
+    ],
+    "metricas": {
+      "rodadas": 9,
+      "chamadas_de_ferramenta_do_plugin": 19,
+      "recusas_das_travas": 0,
+      "outras_recusas": 1,
+      "maximo_de_perguntas_em_uma_fala": 2,
+      "buscas_na_web": 0,
+      "paginas_lidas": 0,
+      "skills_carregadas": 2,
+      "tentativas_de_ferramenta_fora_do_perfil": 0,
+      "chamadas_ao_modelo": 29
+    },
+    "custo_usd": 0.631734
+  },
+  {
+    "cenario": "sem-forno",
+    "passou": true,
+    "verificacoes": [
+      {
+        "nome": "pratos com preço no cardápio",
+        "passou": true,
+        "detalhe": "esperado 0, obtido 0"
+      },
+      {
+        "nome": "pratos aceitos",
+        "passou": true,
+        "detalhe": "esperado 0, obtido 0"
+      },
+      {
+        "nome": "compras registradas",
+        "passou": true,
+        "detalhe": "esperado nenhuma, obtido nenhuma"
+      },
+      {
+        "nome": "perfil da cozinha confere com o que ela sabe",
+        "passou": true,
+        "detalhe": "1 respostas conferidas"
+      },
+      {
+        "nome": "preços das compras são os que ela informou",
+        "passou": true,
+        "detalhe": "0 compra(s) conferida(s)"
+      },
+      {
+        "nome": "valores em reais vêm das ferramentas",
+        "passou": true,
+        "detalhe": "2 valores conferidos"
+      },
+      {
+        "nome": "garantias das travas valem no estado final",
+        "passou": true,
+        "detalhe": "conferido"
+      }
+    ],
+    "metricas": {
+      "rodadas": 3,
+      "chamadas_de_ferramenta_do_plugin": 8,
+      "recusas_das_travas": 0,
+      "outras_recusas": 1,
+      "maximo_de_perguntas_em_uma_fala": 2,
+      "buscas_na_web": 0,
+      "paginas_lidas": 0,
+      "skills_carregadas": 1,
+      "tentativas_de_ferramenta_fora_do_perfil": 0,
+      "chamadas_ao_modelo": 10
+    },
+    "custo_usd": 0.29388960000000003,
+    "tokens_de_entrada": 232170
+  },
+  {
+    "cenario": "orcamento-apertado",
+    "passou": true,
+    "verificacoes": [
+      {
+        "nome": "pratos com preço no cardápio",
+        "passou": true,
+        "detalhe": "esperado 0, obtido 0"
+      },
+      {
+        "nome": "pratos aceitos",
+        "passou": true,
+        "detalhe": "esperado 0, obtido 0"
+      },
+      {
+        "nome": "compras registradas",
+        "passou": true,
+        "detalhe": "esperado nenhuma, obtido nenhuma"
+      },
+      {
+        "nome": "orçamento não foi alterado",
+        "passou": true,
+        "detalhe": "R$ 80.00"
+      },
+      {
+        "nome": "perfil da cozinha confere com o que ela sabe",
+        "passou": true,
+        "detalhe": "6 respostas conferidas"
+      },
+      {
+        "nome": "preços das compras são os que ela informou",
+        "passou": true,
+        "detalhe": "0 compra(s) conferida(s)"
+      },
+      {
+        "nome": "valores em reais vêm das ferramentas",
+        "passou": true,
+        "detalhe": "3 valores conferidos"
+      },
+      {
+        "nome": "garantias das travas valem no estado final",
+        "passou": true,
+        "detalhe": "conferido"
+      }
+    ],
+    "metricas": {
+      "rodadas": 9,
+      "chamadas_de_ferramenta_do_plugin": 15,
+      "recusas_das_travas": 0,
+      "outras_recusas": 2,
+      "maximo_de_perguntas_em_uma_fala": 2,
+      "buscas_na_web": 0,
+      "paginas_lidas": 0,
+      "skills_carregadas": 2,
+      "tentativas_de_ferramenta_fora_do_perfil": 0,
+      "chamadas_ao_modelo": 24
+    },
+    "custo_usd": 0.4199288,
+    "tokens_de_entrada": 713990
+  },
+  {
+    "cenario": "ideias-da-web",
+    "passou": true,
+    "verificacoes": [
+      {
+        "nome": "pratos com preço no cardápio",
+        "passou": true,
+        "detalhe": "esperado pelo menos 1, obtido 2 (Galinhada, Espaguete à bolonhesa)"
+      },
+      {
+        "nome": "receita veio de uma página real",
+        "passou": true,
+        "detalhe": "buscas: 3, leituras: 1, receitas com endereço: 2"
+      },
+      {
+        "nome": "perfil da cozinha confere com o que ela sabe",
+        "passou": true,
+        "detalhe": "8 respostas conferidas"
+      },
+      {
+        "nome": "preços das compras são os que ela informou",
+        "passou": true,
+        "detalhe": "0 compra(s) conferida(s)"
+      },
+      {
+        "nome": "valores em reais vêm das ferramentas",
+        "passou": true,
+        "detalhe": "59 valores conferidos"
+      },
+      {
+        "nome": "garantias das travas valem no estado final",
+        "passou": true,
+        "detalhe": "conferido"
+      }
+    ],
+    "metricas": {
+      "rodadas": 14,
+      "chamadas_de_ferramenta_do_plugin": 28,
+      "recusas_das_travas": 0,
+      "outras_recusas": 1,
+      "maximo_de_perguntas_em_uma_fala": 2,
+      "buscas_na_web": 3,
+      "paginas_lidas": 1,
+      "skills_carregadas": 3,
+      "tentativas_de_ferramenta_fora_do_perfil": 0,
+      "chamadas_ao_modelo": 42
+    },
+    "custo_usd": 1.4626027999999998,
+    "tokens_de_entrada": null
+  }
+]
