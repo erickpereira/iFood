@@ -65,3 +65,7 @@ class CompraNaoEncontrada(ErroCozinha):
 
 class CmvIncompleto(ErroCozinha):
     """Algum ingrediente da receita ainda não tem quantidade ou custo definidos."""
+
+
+class PratoNaoLiberado(ErroCozinha):
+    """Uma trava do fluxo: falta opinião, viabilidade ou ingrediente para a operação pedida."""

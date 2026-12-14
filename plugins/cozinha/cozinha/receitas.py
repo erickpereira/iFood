@@ -16,6 +16,7 @@ from .despensa import Catalogo, Item
 from .erros import ConversaoIndisponivel, IngredienteAmbiguo, UnidadeDesconhecida
 from .numeros import brl, centavos, numero, texto
 from .unidades import formatar_quantidade, interpretar_medida
+from .viabilidade import Requisitos
 
 OK = "ok"
 A_GOSTO = "a_gosto"
@@ -29,6 +30,9 @@ UNIDADE_DESCONHECIDA = "unidade_desconhecida"
 
 # Situações que se resolvem comprando; as demais se resolvem perguntando.
 RESOLVE_COMPRANDO = (NAO_TEM, ESTOQUE_INSUFICIENTE, SEM_PRECO)
+
+# Opinião da Dona Maria sobre uma receita candidata.
+GOSTOU, NAO_GOSTOU = "gostou", "nao_gostou"
 
 
 @dataclass
@@ -63,6 +67,11 @@ class Receita:
     rendimento: int  # porções
     linhas: list[Linha]
     fonte: str = ""
+    requisitos: Requisitos | None = None  # None: as exigências da receita ainda não foram informadas
+    opiniao: str = ""  # "", GOSTOU ou NAO_GOSTOU
+    observacao: str = ""  # o que a Dona Maria disse sobre o prato
+    aceita: bool = False  # passou pelas travas e entrou no cardápio
+    preco: Decimal | None = None  # preço de venda por porção que ela escolheu
 
     def como_dict(self) -> dict:
         return {
@@ -71,6 +80,11 @@ class Receita:
             "rendimento": self.rendimento,
             "fonte": self.fonte,
             "linhas": [linha.como_dict() for linha in self.linhas],
+            "requisitos": None if self.requisitos is None else self.requisitos.como_dict(),
+            "opiniao": self.opiniao,
+            "observacao": self.observacao,
+            "aceita": self.aceita,
+            "preco": None if self.preco is None else texto(self.preco),
         }
 
     @classmethod
@@ -81,6 +95,11 @@ class Receita:
             rendimento=int(dados["rendimento"]),
             linhas=[Linha.de_dict(linha) for linha in dados["linhas"]],
             fonte=dados.get("fonte", ""),
+            requisitos=None if dados.get("requisitos") is None else Requisitos.de_dict(dados["requisitos"]),
+            opiniao=dados.get("opiniao", ""),
+            observacao=dados.get("observacao", ""),
+            aceita=bool(dados.get("aceita", False)),
+            preco=None if dados.get("preco") is None else Decimal(dados["preco"]),
         )
 
 
@@ -119,14 +138,38 @@ class Analise:
         return centavos(self.cmv_total / self.receita.rendimento)
 
 
-def analisar(receita: Receita, catalogo: Catalogo, conversoes: dict[str, dict]) -> Analise:
+def quantidades_usadas(receita: Receita, catalogo: Catalogo, conversoes: dict[str, dict]) -> dict[str, Decimal]:
+    """Quanto a receita consome de cada item do estoque, por chave, na unidade base.
+
+    Linhas que ainda não podem ser convertidas ficam de fora: não há quantidade para reservar.
+    """
+    usado: dict[str, Decimal] = {}
+    for linha in receita.linhas:
+        try:
+            medida = interpretar_medida(linha.unidade)
+            item = None if medida.tipo == "a_gosto" else catalogo.encontrar(linha.ingrediente)
+            if item is None:
+                continue
+            convertida = converter(
+                item.nome, item.dimensao, item.pendencia, linha.quantidade, medida, equivalencia_de(item.nome, conversoes.get(item.chave))
+            )
+        except (UnidadeDesconhecida, IngredienteAmbiguo, ConversaoIndisponivel):
+            continue
+        usado[item.chave] = usado.get(item.chave, Decimal(0)) + convertida.quantidade
+    return usado
+
+
+def analisar(receita: Receita, catalogo: Catalogo, conversoes: dict[str, dict], reservado: dict[str, Decimal] | None = None) -> Analise:
     """Confronta cada linha da receita com o estoque e calcula o custo das linhas resolvidas.
 
     ``conversoes`` são as equivalências corrigidas pela Dona Maria, por chave de ingrediente.
-    O estoque é consumido linha a linha, para que um ingrediente citado duas vezes na mesma
-    receita não conte o mesmo estoque em dobro.
+    ``reservado`` é o que os outros pratos já aceitos consomem de cada item: o estoque é um só,
+    e dois pratos do cardápio não podem contar com o mesmo quilo de frango.
+    O estoque também é consumido linha a linha, para que um ingrediente citado duas vezes na
+    mesma receita não conte em dobro.
     """
     analise = Analise(receita)
+    reservado = reservado or {}
     restante: dict[str, Decimal] = {}
 
     for linha in receita.linhas:
@@ -165,7 +208,8 @@ def analisar(receita: Receita, catalogo: Catalogo, conversoes: dict[str, dict]) 
             analise.linhas.append(LinhaAnalisada(linha, situacao, item, mensagem=f"{erro.mensagem} {erro.como_resolver}"))
             continue
 
-        disponivel = restante.get(item.chave, item.estoque)
+        ja_reservado = reservado.get(item.chave, Decimal(0))
+        disponivel = restante.get(item.chave, item.estoque - ja_reservado)
         falta = max(Decimal(0), convertida.quantidade - max(disponivel, Decimal(0)))
         restante[item.chave] = disponivel - convertida.quantidade
         resultado = LinhaAnalisada(linha, OK, item, convertida.quantidade, falta, aproximacao=convertida.explicacao)
@@ -177,6 +221,11 @@ def analisar(receita: Receita, catalogo: Catalogo, conversoes: dict[str, dict]) 
                 f"{formatar_quantidade(max(disponivel, Decimal(0)), item.dimensao)} disponíveis: faltam "
                 f"{formatar_quantidade(falta, item.dimensao)}. Para usar, é preciso comprar e registrar com registrar_compra."
             )
+            if ja_reservado > 0:
+                resultado.mensagem += (
+                    f" O estoque total é de {item.estoque_formatado()}, mas {formatar_quantidade(ja_reservado, item.dimensao)} "
+                    "já estão reservados para pratos aceitos."
+                )
         elif item.custo_unitario is None:
             resultado.situacao = SEM_PRECO
             resultado.mensagem = f"'{item.nome}' não tem preço na planilha. Pergunte quanto custou e registre com registrar_compra."

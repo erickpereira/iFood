@@ -7,7 +7,7 @@ ferramentas, validação dos argumentos pelo esquema, serialização do resultad
 import anyio
 import pytest
 
-from conftest import ARROZ_DOCE
+from conftest import ARROZ_DOCE, COZINHA_BASICA, REQUISITOS_SIMPLES
 
 mcp = pytest.importorskip("mcp", reason="o SDK de MCP só é necessário para o teste de integração")
 
@@ -18,14 +18,19 @@ FERRAMENTAS = {
     "consultar_despensa",
     "definir_embalagem",
     "definir_conversao",
+    "perfil_da_cozinha",
+    "registrar_receita",
+    "analisar_receita",
+    "registrar_opiniao",
     "definir_orcamento",
     "registrar_compra",
     "remover_compra",
-    "registrar_receita",
-    "analisar_receita",
+    "aceitar_prato",
     "calcular_cmv",
     "cenarios_de_preco",
     "avaliar_preco",
+    "definir_preco",
+    "resumo_do_cardapio",
 }
 
 
@@ -45,7 +50,7 @@ def _sessao(tmp_path, roteiro):
     return anyio.run(principal)
 
 
-def test_o_servidor_expoe_as_doze_ferramentas_com_descricao_e_esquema(tmp_path):
+def test_o_servidor_expoe_as_ferramentas_com_descricao_e_esquema(tmp_path):
     async def roteiro(chamar, cliente):
         return (await cliente.list_tools()).tools
 
@@ -58,41 +63,66 @@ def test_o_servidor_expoe_as_doze_ferramentas_com_descricao_e_esquema(tmp_path):
         for nome, esquema in propriedades.items():
             assert esquema.get("description"), f"{ferramenta.name}.{nome} sem descrição"
 
-    receita = next(f for f in ferramentas if f.name == "registrar_receita")
-    assert set(receita.input_schema["required"]) == {"nome", "rendimento_porcoes", "ingredientes"}
+    por_nome = {f.name: f for f in ferramentas}
+    assert set(por_nome["registrar_receita"].input_schema["required"]) == {"nome", "rendimento_porcoes", "ingredientes"}
+    # A compra não tem como ser registrada sem dizer para qual receita é.
+    assert "receita_id" in por_nome["registrar_compra"].input_schema["required"]
 
 
-def test_fluxo_completo_da_planilha_ao_preco(tmp_path, planilha):
+def test_fluxo_completo_da_planilha_ao_cardapio(tmp_path, planilha):
     async def roteiro(chamar, cliente):
         carga = await chamar("carregar_despensa", caminho=str(planilha))
         analise = await chamar(
-            "registrar_receita", nome="Arroz doce", rendimento_porcoes=6, ingredientes=ARROZ_DOCE, fonte="https://exemplo.test"
+            "registrar_receita",
+            nome="Arroz doce",
+            rendimento_porcoes=6,
+            ingredientes=ARROZ_DOCE,
+            fonte="https://exemplo.test",
+            **REQUISITOS_SIMPLES,
         )
-        cmv = await chamar("calcular_cmv", receita_id=analise["receita_id"])
+        cedo_demais = await chamar("calcular_cmv", receita_id="arroz-doce")
+        perfil = await chamar("perfil_da_cozinha", **COZINHA_BASICA, equipamentos=[{"nome": "panela", "sim": True}])
+        await chamar("registrar_opiniao", receita_id="arroz-doce", gostou=True, observacao="receita da minha mãe")
+        aceite = await chamar("aceitar_prato", receita_id="arroz-doce")
+        cmv = await chamar("calcular_cmv", receita_id="arroz-doce")
         precos = await chamar("cenarios_de_preco", receita_id="arroz-doce")
-        conferido = await chamar("avaliar_preco", receita_id="arroz-doce", preco=3)
-        return carga, analise, cmv, precos, conferido
+        decisao = await chamar("definir_preco", receita_id="arroz-doce", preco=2.5)
+        resumo = await chamar("resumo_do_cardapio")
+        return carga, analise, cedo_demais, perfil, aceite, cmv, precos, decisao, resumo
 
-    carga, analise, cmv, precos, conferido = _sessao(tmp_path, roteiro)
+    carga, analise, cedo_demais, perfil, aceite, cmv, precos, decisao, resumo = _sessao(tmp_path, roteiro)
     assert carga["ok"] and carga["ingredientes"] == 37
-    assert analise["tem_tudo"]
+    assert analise["situacao_do_prato"] == "falta_confirmar_a_cozinha"
+    assert (cedo_demais["ok"], cedo_demais["erro"]) == (False, "PratoNaoLiberado")  # a trava vale pelo protocolo
+    assert perfil["falta_perguntar"] == []
+    assert aceite["situacao_do_prato"] == "aceita_sem_preco"
     assert (cmv["cmv_total"], cmv["cmv_por_porcao"]) == ("R$ 6,74", "R$ 1,12")
     assert precos["preco_minimo"]["preco"] == "R$ 1,25"
     assert [c["preco"] for c in precos["cenarios"]] == ["R$ 2,00", "R$ 2,50", "R$ 4,00"]
-    assert conferido["lucro_por_porcao"] == "R$ 1,58"
+    assert decisao["lucro_por_porcao"] == "R$ 1,13"
+    assert resumo["pronto_para_lancar"] and resumo["cardapio"][0]["preco"] == "R$ 2,50"
 
 
 def test_erro_de_dominio_chega_como_resposta_com_orientacao(tmp_path, planilha):
     async def roteiro(chamar, cliente):
         sem_despensa = await chamar("consultar_despensa")
         await chamar("carregar_despensa", caminho=str(planilha))
-        estouro = await chamar("registrar_compra", nome="Camarão", quantidade=1, unidade="kg", preco_pago=120)
-        ambiguo = await chamar("registrar_compra", nome="feijão", quantidade=1, unidade="kg", preco_pago=9)
-        return sem_despensa, estouro, ambiguo
+        await chamar("registrar_receita", nome="Camarão na moranga", rendimento_porcoes=4, ingredientes=ARROZ_DOCE, **REQUISITOS_SIMPLES)
+        travada = await chamar(
+            "registrar_compra", nome="Camarão", quantidade=1, unidade="kg", preco_pago=60, receita_id="camarao-na-moranga"
+        )
+        await chamar("perfil_da_cozinha", **COZINHA_BASICA, equipamentos=[{"nome": "panela", "sim": True}])
+        await chamar("registrar_opiniao", receita_id="camarao-na-moranga", gostou=True)
+        estouro = await chamar(
+            "registrar_compra", nome="Camarão", quantidade=1, unidade="kg", preco_pago=120, receita_id="camarao-na-moranga"
+        )
+        ambiguo = await chamar("registrar_compra", nome="feijão", quantidade=1, unidade="kg", preco_pago=9, receita_id="camarao-na-moranga")
+        return sem_despensa, travada, estouro, ambiguo
 
-    sem_despensa, estouro, ambiguo = _sessao(tmp_path, roteiro)
+    sem_despensa, travada, estouro, ambiguo = _sessao(tmp_path, roteiro)
     assert (sem_despensa["ok"], sem_despensa["erro"]) == (False, "DespensaNaoCarregada")
     assert "carregar_despensa" in sem_despensa["como_resolver"]
+    assert travada["erro"] == "PratoNaoLiberado" and "registrar_opiniao" in travada["como_resolver"]
     assert (estouro["erro"], estouro["saldo"]) == ("OrcamentoInsuficiente", "R$ 80,00")
     assert ambiguo["candidatos"] == ["Feijão carioquinha", "Feijão preto"]
 
@@ -100,7 +130,10 @@ def test_erro_de_dominio_chega_como_resposta_com_orientacao(tmp_path, planilha):
 def test_argumento_fora_do_esquema_e_barrado_pelo_protocolo(tmp_path, planilha):
     async def roteiro(chamar, cliente):
         await chamar("carregar_despensa", caminho=str(planilha))
-        return await cliente.call_tool("registrar_receita", {"nome": "Sem ingredientes", "rendimento_porcoes": "muitas"})
+        sem_ingredientes = await cliente.call_tool("registrar_receita", {"nome": "Sem ingredientes", "rendimento_porcoes": "muitas"})
+        sem_receita = await cliente.call_tool("registrar_compra", {"nome": "Sal", "quantidade": 1, "unidade": "kg", "preco_pago": 2})
+        resposta_torta = await cliente.call_tool("perfil_da_cozinha", {"equipamentos": [{"nome": "forno", "sim": "talvez"}]})
+        return sem_ingredientes, sem_receita, resposta_torta
 
-    resultado = _sessao(tmp_path, roteiro)
-    assert resultado.is_error
+    for resultado in _sessao(tmp_path, roteiro):
+        assert resultado.is_error

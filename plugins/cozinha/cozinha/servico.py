@@ -4,6 +4,13 @@ Cada método público corresponde a uma ferramenta. Todos devolvem dicionários 
 JSON, com os valores já formatados em reais e a conta escrita por extenso, porque o agente deve
 repassar a matemática sem refazê-la. Erros de domínio são levantados como ``ErroCozinha``; quem
 os converte em resposta é o servidor.
+
+As travas do fluxo ficam aqui, e não em instruções ao modelo:
+
+- uma compra só é registrada para uma receita que a Dona Maria disse que quer fazer e que ela
+  comprovadamente consegue produzir (nenhuma exigência desconhecida, nenhum impedimento);
+- um prato só é aceito com opinião favorável, viabilidade confirmada e ingredientes garantidos;
+- CMV e preço só são calculados para pratos aceitos.
 """
 
 from __future__ import annotations
@@ -12,7 +19,7 @@ import hashlib
 from decimal import Decimal
 from pathlib import Path
 
-from . import precificacao, receitas
+from . import precificacao, receitas, viabilidade
 from .conversoes import eh_contavel
 from .despensa import EMBALAGEM_DESCONHECIDA, Catalogo, Item, ler_planilha
 from .erros import (
@@ -23,12 +30,24 @@ from .erros import (
     ErroCozinha,
     OrcamentoInsuficiente,
     PlanilhaInvalida,
+    PratoNaoLiberado,
     ReceitaNaoEncontrada,
 )
 from .estado import Compra, carregar, salvar
 from .numeros import brl, centavos, dec, numero, percentual, texto
-from .receitas import Analise, Linha, LinhaAnalisada, Receita
+from .receitas import GOSTOU, NAO_GOSTOU, Analise, Linha, LinhaAnalisada, Receita
 from .unidades import BASE, CONTAGEM, MASSA, ML_POR_XICARA, formatar_quantidade, interpretar_medida, nome_da_peca, normalizar, raizes
+from .viabilidade import CONDICAO, EQUIPAMENTO, TECNICA, Requisitos, Viabilidade
+
+# Situação de um prato no caminho até o cardápio, na ordem em que as travas são verificadas.
+DESCARTADA = "descartada"
+INVIAVEL = "inviavel"
+FALTA_CONFIRMAR_A_COZINHA = "falta_confirmar_a_cozinha"
+FALTA_A_OPINIAO = "falta_a_opiniao_dela"
+FALTA_INGREDIENTE = "falta_ingrediente"
+PRONTA_PARA_ACEITAR = "pronta_para_aceitar"
+ACEITA_SEM_PRECO = "aceita_sem_preco"
+NO_CARDAPIO = "no_cardapio"
 
 
 def _slug(nome: str) -> str:
@@ -80,8 +99,69 @@ class Cozinha:
             )
         return receita
 
+    def _reservado(self, exceto: str = "") -> dict[str, Decimal]:
+        """Quanto os pratos já aceitos consomem de cada item, sem contar a receita ``exceto``."""
+        catalogo = self._catalogo()
+        total: dict[str, Decimal] = {}
+        for receita in self.estado.receitas.values():
+            if receita.aceita and receita.id != exceto:
+                for chave, quantidade in receitas.quantidades_usadas(receita, catalogo, self.estado.conversoes).items():
+                    total[chave] = total.get(chave, Decimal(0)) + quantidade
+        return total
+
     def _analise(self, receita_id: str) -> Analise:
-        return receitas.analisar(self._receita(receita_id), self._catalogo(), self.estado.conversoes)
+        receita = self._receita(receita_id)
+        return receitas.analisar(receita, self._catalogo(), self.estado.conversoes, self._reservado(exceto=receita.id))
+
+    def _viabilidade(self, receita: Receita) -> Viabilidade:
+        return viabilidade.avaliar(receita.requisitos, self.estado.cozinha)
+
+    def _situacao(self, receita: Receita, analise: Analise, viab: Viabilidade) -> tuple[str, list[str]]:
+        """Em que ponto o prato está e o que falta, na ordem em que deve ser resolvido.
+
+        A cozinha vem antes dos ingredientes de propósito: primeiro se confirma que ela consegue
+        produzir, depois se fala em comprar.
+        """
+        if receita.opiniao == NAO_GOSTOU:
+            return DESCARTADA, []
+        if receita.aceita:
+            if receita.preco is None:
+                return ACEITA_SEM_PRECO, [
+                    "Calcular o CMV, mostrar os cenários de preço e registrar a escolha da Dona Maria com definir_preco."
+                ]
+            return NO_CARDAPIO, []
+        faltas: list[str] = []
+        if viab.status == viabilidade.REQUISITOS_NAO_INFORMADOS:
+            faltas.append(
+                "Informar o que a receita exige: registre-a de novo com equipamentos, tecnicas, tempo_preparo_min e bocas_necessarias."
+            )
+        faltas += [f"Impedimento: {texto_}" for texto_ in viab.impedimentos]
+        faltas += [f"Perguntar à Dona Maria: {texto_}" for texto_ in viab.perguntas]
+        if not receita.opiniao:
+            faltas.append("Perguntar se ela gosta de cozinhar este prato e se vê algum impedimento; registrar com registrar_opiniao.")
+        faltas += [linha.mensagem for linha in analise.linhas if not linha.resolvida]
+        if viab.status == viabilidade.INVIAVEL:
+            return INVIAVEL, faltas
+        if viab.status != viabilidade.VIAVEL:
+            return FALTA_CONFIRMAR_A_COZINHA, faltas
+        if not receita.opiniao:
+            return FALTA_A_OPINIAO, faltas
+        if not analise.completa:
+            return FALTA_INGREDIENTE, faltas
+        return PRONTA_PARA_ACEITAR, ["Chamar aceitar_prato: o prato já cumpre todas as condições."]
+
+    def _prato_aceito(self, receita_id: str) -> Analise:
+        """Análise de um prato aceito, ou a trava dizendo o que falta para chegar lá."""
+        receita = self._receita(receita_id)
+        if not receita.aceita:
+            situacao, faltas = self._situacao(receita, self._analise(receita_id), self._viabilidade(receita))
+            raise PratoNaoLiberado(
+                f"O CMV e o preço de '{receita.nome}' só são calculados depois que o prato é aceito.",
+                como_resolver="Resolva o que falta, na ordem, e chame aceitar_prato.",
+                situacao_do_prato=situacao,
+                o_que_falta=faltas,
+            )
+        return self._analise_completa(receita_id)
 
     def _analise_completa(self, receita_id: str) -> Analise:
         analise = self._analise(receita_id)
@@ -191,7 +271,12 @@ class Cozinha:
                 for compra in self.estado.compras
             ],
             "receitas_registradas": [
-                {"receita_id": receita.id, "nome": receita.nome, "rendimento_porcoes": receita.rendimento}
+                {
+                    "receita_id": receita.id,
+                    "nome": receita.nome,
+                    "rendimento_porcoes": receita.rendimento,
+                    "situacao_do_prato": self._situacao(receita, self._analise(receita.id), self._viabilidade(receita))[0],
+                }
                 for receita in self.estado.receitas.values()
             ],
         }
@@ -237,6 +322,93 @@ class Cozinha:
         rotulo = "unidade" if referencia.tipo == "metrica" else referencia.nome
         return {"ok": True, "ingrediente": item.nome, "registrado": f"1 {rotulo} de {item.nome} = {numero(gramas, 1)} g"}
 
+    # ------------------------------------------------------ perfil da cozinha
+
+    def perfil_da_cozinha(
+        self,
+        equipamentos: list[dict] | None = None,
+        tecnicas: list[dict] | None = None,
+        condicoes: list[dict] | None = None,
+        bocas_do_fogao=None,
+        tempo_maximo_por_preparo_min=None,
+    ) -> dict:
+        perfil = self.estado.cozinha
+        novos: list[tuple[str, str, bool, str]] = []
+        for tipo, lista in ((EQUIPAMENTO, equipamentos), (TECNICA, tecnicas), (CONDICAO, condicoes)):
+            for dado in lista or []:
+                nome = str(dado.get("nome") or "").strip()
+                if not nome or not isinstance(dado.get("sim"), bool):
+                    raise EntradaInvalida(
+                        "Cada resposta precisa de 'nome' e de 'sim' como verdadeiro ou falso.",
+                        como_resolver="Registre só o que a Dona Maria respondeu; o que ela não disse fica sem registro.",
+                    )
+                novos.append((tipo, nome, dado["sim"], str(dado.get("detalhe") or "")))
+        bocas = self._inteiro(bocas_do_fogao, "O número de bocas do fogão", minimo=0)
+        tempo = self._inteiro(tempo_maximo_por_preparo_min, "O tempo máximo por preparo", minimo=1)
+        for tipo, nome, sim, detalhe in novos:
+            perfil.registrar(tipo, nome, sim, detalhe)
+        if bocas is not None:
+            perfil.bocas_do_fogao = bocas
+        if tempo is not None:
+            perfil.tempo_maximo_min = tempo
+        if novos or bocas is not None or tempo is not None:
+            self._salvar()
+        return {"ok": True, "cozinha": self._cozinha(), "falta_perguntar": self._perguntas_pendentes()}
+
+    @staticmethod
+    def _inteiro(valor, rotulo: str, minimo: int) -> int | None:
+        if valor is None:
+            return None
+        try:
+            numero_inteiro = int(valor)
+        except (TypeError, ValueError) as erro:
+            raise EntradaInvalida(f"{rotulo} precisa ser um número inteiro.") from erro
+        if isinstance(valor, bool) or numero_inteiro != valor or numero_inteiro < minimo:
+            raise EntradaInvalida(f"{rotulo} precisa ser um número inteiro maior ou igual a {minimo}.")
+        return numero_inteiro
+
+    def _cozinha(self) -> dict:
+        perfil = self.estado.cozinha
+        nao_perguntado = "ainda não perguntado"
+
+        def respostas(fatos: dict) -> list[dict]:
+            return [
+                {"nome": f.nome, "resposta": "sim" if f.sim else "não", **({"detalhe": f.detalhe} if f.detalhe else {})}
+                for f in fatos.values()
+            ]
+
+        return {
+            "bocas_do_fogao": nao_perguntado if perfil.bocas_do_fogao is None else perfil.bocas_do_fogao,
+            "tempo_maximo_por_preparo_min": nao_perguntado if perfil.tempo_maximo_min is None else perfil.tempo_maximo_min,
+            "equipamentos": respostas(perfil.equipamentos),
+            "tecnicas": respostas(perfil.tecnicas),
+            "condicoes": respostas(perfil.condicoes),
+        }
+
+    def _perguntas_pendentes(self) -> list[dict]:
+        """Tudo o que ainda é desconhecido: primeiro o básico, depois o que cada receita em análise exige."""
+
+        def assunto(verificacao: viabilidade.Verificacao) -> tuple[str, str]:
+            nomeado = verificacao.tipo in (EQUIPAMENTO, TECNICA, CONDICAO)
+            return verificacao.tipo, viabilidade.chave(verificacao.nome, verificacao.tipo) if nomeado else ""
+
+        basico = "qualquer prato"
+        pendentes: dict[tuple[str, str], dict] = {}
+        for verificacao in viabilidade.perguntas_basicas(self.estado.cozinha):
+            pendentes[assunto(verificacao)] = {"pergunta": verificacao.mensagem, "sobre": verificacao.nome, "necessario_para": [basico]}
+        for receita in self.estado.receitas.values():
+            if receita.opiniao == NAO_GOSTOU or receita.aceita:
+                continue
+            for verificacao in self._viabilidade(receita).verificacoes:
+                if verificacao.resultado != viabilidade.DESCONHECIDO:
+                    continue
+                registro = pendentes.setdefault(
+                    assunto(verificacao), {"pergunta": verificacao.mensagem, "sobre": verificacao.nome, "necessario_para": []}
+                )
+                if basico not in registro["necessario_para"] and receita.nome not in registro["necessario_para"]:
+                    registro["necessario_para"].append(receita.nome)
+        return list(pendentes.values())
+
     # ------------------------------------------------------ compras e orçamento
 
     def definir_orcamento(self, valor) -> dict:
@@ -250,8 +422,34 @@ class Cozinha:
         self._salvar()
         return {"ok": True, **self._orcamento()}
 
-    def registrar_compra(self, nome: str, quantidade, unidade: str, preco_pago, receita_id: str = "") -> dict:
+    def _exigir_liberada_para_compra(self, receita: Receita) -> None:
+        """A trava central do desafio: não se compra para um prato que ela talvez não consiga fazer."""
+        if receita.opiniao != GOSTOU:
+            raise PratoNaoLiberado(
+                f"Antes de comprar para '{receita.nome}', é preciso saber se a Dona Maria quer mesmo fazer este prato.",
+                como_resolver="Pergunte se ela gosta de cozinhá-lo e se vê algum impedimento, e registre com registrar_opiniao.",
+            )
+        viab = self._viabilidade(receita)
+        if viab.status != viabilidade.VIAVEL:
+            faltam = [f"Impedimento: {t}" for t in viab.impedimentos] + [f"Perguntar à Dona Maria: {t}" for t in viab.perguntas]
+            if viab.status == viabilidade.REQUISITOS_NAO_INFORMADOS:
+                faltam = ["Registrar a receita de novo informando equipamentos, tecnicas, tempo_preparo_min e bocas_necessarias."]
+            raise PratoNaoLiberado(
+                f"Ainda não está confirmado que a Dona Maria consegue produzir '{receita.nome}'. "
+                "Comprar agora seria arriscar o orçamento em um prato que ela talvez não possa fazer.",
+                como_resolver="Resolva cada item abaixo antes de registrar a compra.",
+                o_que_falta=faltam,
+            )
+
+    def registrar_compra(self, nome: str, quantidade, unidade: str, preco_pago, receita_id: str) -> dict:
         catalogo = self._catalogo()
+        if not str(receita_id or "").strip():
+            raise EntradaInvalida(
+                "Informe para qual receita é a compra.",
+                como_resolver="Toda compra complementar atende a um prato. Registre a receita antes, com registrar_receita.",
+            )
+        receita_da_compra = self._receita(receita_id)
+        self._exigir_liberada_para_compra(receita_da_compra)
         medida = interpretar_medida(unidade)
         if medida.tipo != "metrica":
             raise EntradaInvalida(
@@ -262,7 +460,7 @@ class Cozinha:
         preco = centavos(preco_pago)
         if quantidade_base <= 0 or preco <= 0:
             raise EntradaInvalida("Quantidade e preço da compra precisam ser maiores que zero.")
-        receita = self._receita(receita_id).id if receita_id.strip() else ""
+        receita = receita_da_compra.id
         if preco > self.estado.saldo:
             raise OrcamentoInsuficiente(
                 f"A compra custa {brl(preco)} e o saldo do orçamento é {brl(self.estado.saldo)}.",
@@ -313,6 +511,15 @@ class Cozinha:
                 f"Não há compra com o identificador '{compra_id}'.",
                 compras_registradas=[c.id for c in self.estado.compras],
             )
+        receita = self.estado.receitas.get(compra.receita_id)
+        if receita is not None and receita.aceita:
+            raise PratoNaoLiberado(
+                f"A compra {compra.id} abastece '{receita.nome}', que já está entre os pratos aceitos.",
+                como_resolver=(
+                    "Se a Dona Maria desistiu do prato, registre isso com registrar_opiniao (gostou = falso); "
+                    "depois a compra pode ser removida."
+                ),
+            )
         item = next((i for i in self.estado.itens if i.chave == compra.chave), None)
         if item is not None:
             item.estoque -= compra.quantidade
@@ -335,7 +542,18 @@ class Cozinha:
 
     # ---------------------------------------------------------------- receitas
 
-    def registrar_receita(self, nome: str, rendimento_porcoes, ingredientes: list[dict], fonte: str = "") -> dict:
+    def registrar_receita(
+        self,
+        nome: str,
+        rendimento_porcoes,
+        ingredientes: list[dict],
+        fonte: str = "",
+        equipamentos: list[str] | None = None,
+        tecnicas: list[str] | None = None,
+        tempo_preparo_min=None,
+        bocas_necessarias=None,
+        condicoes: list[str] | None = None,
+    ) -> dict:
         self._catalogo()
         titulo = str(nome).strip()
         if not titulo:
@@ -352,10 +570,51 @@ class Cozinha:
         if not ingredientes:
             raise EntradaInvalida("A receita precisa de pelo menos um ingrediente.")
         linhas = [self._linha(dado) for dado in ingredientes]
-        receita = Receita(_slug(titulo), titulo, rendimento, linhas, str(fonte or "").strip())
+        requisitos = self._requisitos(equipamentos, tecnicas, tempo_preparo_min, bocas_necessarias, condicoes)
+        receita = Receita(_slug(titulo), titulo, rendimento, linhas, str(fonte or "").strip(), requisitos)
+        anterior = self.estado.receitas.get(receita.id)
+        if anterior is not None:
+            # A opinião é sobre o prato e continua valendo; a aceitação e o preço eram da versão
+            # anterior da receita e precisam ser refeitos, porque quantidades e exigências mudaram.
+            receita.opiniao, receita.observacao = anterior.opiniao, anterior.observacao
         self.estado.receitas[receita.id] = receita
         self._salvar()
-        return self.analisar_receita(receita.id)
+        resposta = self.analisar_receita(receita.id)
+        if anterior is not None and anterior.aceita:
+            resposta["aviso"] = "A receita foi alterada: a aceitação e o preço anteriores foram desfeitos e precisam ser refeitos."
+        return resposta
+
+    def _requisitos(self, equipamentos, tecnicas, tempo_preparo_min, bocas_necessarias, condicoes) -> Requisitos | None:
+        """Exigências da receita. Ou vêm todas, ou a receita fica marcada como "exigências não informadas"."""
+        essenciais = {
+            "equipamentos": equipamentos,
+            "tecnicas": tecnicas,
+            "tempo_preparo_min": tempo_preparo_min,
+            "bocas_necessarias": bocas_necessarias,
+        }
+        if all(valor is None for valor in essenciais.values()) and not condicoes:
+            return None
+        ausentes = [campo for campo, valor in essenciais.items() if valor is None]
+        if ausentes:
+            raise EntradaInvalida(
+                f"Para avaliar se a Dona Maria consegue fazer o prato, faltou informar: {', '.join(ausentes)}.",
+                como_resolver=(
+                    "Informe as quatro exigências juntas. Use lista vazia quando a receita não exige "
+                    "nenhum equipamento ou técnica especial."
+                ),
+            )
+
+        def nomes(lista, tipo: str) -> list[str]:
+            limpos = {viabilidade.chave(nome, tipo): str(nome).strip() for nome in lista or [] if str(nome).strip()}
+            return list(limpos.values())
+
+        return Requisitos(
+            equipamentos=nomes(equipamentos, EQUIPAMENTO),
+            tecnicas=nomes(tecnicas, TECNICA),
+            condicoes=nomes(condicoes, CONDICAO),
+            tempo_preparo_min=self._inteiro(tempo_preparo_min, "O tempo de preparo", minimo=1),
+            bocas_necessarias=self._inteiro(bocas_necessarias, "O número de bocas necessárias", minimo=0),
+        )
 
     @staticmethod
     def _linha(dado: dict) -> Linha:
@@ -386,15 +645,41 @@ class Cozinha:
                 saida["precisa"] = formatar_quantidade(linha.quantidade, linha.item.dimensao)
             if linha.falta > 0:
                 saida["falta"] = formatar_quantidade(linha.falta, linha.item.dimensao)
+        if linha.custo is not None and linha.situacao == receitas.OK:
+            saida["custo"] = brl(linha.custo)
+            saida["conta"] = receitas.conta_da_linha(linha)
         if linha.aproximacao:
             saida["aproximacao"] = linha.aproximacao
         if linha.mensagem:
             saida["mensagem"] = linha.mensagem
         return saida
 
+    @staticmethod
+    def _previa_de_custo(analise: Analise) -> dict:
+        """Custo dos ingredientes já resolvidos, calculado aqui para o agente não somar de cabeça.
+
+        É uma prévia para a conversa antes da aceitação. O CMV que vale e o preço continuam
+        saindo de calcular_cmv e cenarios_de_preco, depois que o prato é aceito.
+        """
+        sem_custo = [linha.linha.ingrediente for linha in analise.linhas if not linha.resolvida]
+        soma = analise.cmv_total
+        previa = {
+            "soma": brl(soma),
+            "por_porcao": brl(soma / analise.receita.rendimento),
+            "conta_por_porcao": f"{brl(soma)} ÷ {analise.receita.rendimento} porções = {brl(soma / analise.receita.rendimento)}",
+            "completo": not sem_custo,
+        }
+        if sem_custo:
+            previa["aviso"] = f"Soma parcial: ainda não inclui {', '.join(sem_custo)}. Não apresente como custo final."
+        else:
+            previa["aviso"] = "Prévia. O CMV oficial e os preços são calculados depois que o prato for aceito."
+        return previa
+
     def analisar_receita(self, receita_id: str) -> dict:
         analise = self._analise(receita_id)
         receita = analise.receita
+        viab = self._viabilidade(receita)
+        situacao, faltas = self._situacao(receita, analise, viab)
         pendentes = [linha for linha in analise.linhas if not linha.resolvida]
         return {
             "ok": True,
@@ -402,7 +687,17 @@ class Cozinha:
             "nome": receita.nome,
             "rendimento_porcoes": receita.rendimento,
             "fonte": receita.fonte,
+            "situacao_do_prato": situacao,
+            "o_que_falta": faltas,
+            "viabilidade": {
+                "status": viab.status,
+                "verificacoes": [verificacao.como_dict() for verificacao in viab.verificacoes],
+                "alertas": viab.alertas,
+            },
+            "opiniao_da_dona_maria": {"": "ainda não perguntada", GOSTOU: "quer fazer", NAO_GOSTOU: "não quer fazer"}[receita.opiniao]
+            + (f" ({receita.observacao})" if receita.observacao else ""),
             "ingredientes": [self._linha_analisada(linha) for linha in analise.linhas],
+            "custo_dos_ingredientes": self._previa_de_custo(analise),
             "tem_tudo": analise.completa,
             "falta_comprar": [linha.mensagem for linha in pendentes if linha.situacao in receitas.RESOLVE_COMPRANDO],
             "falta_esclarecer": [linha.mensagem for linha in pendentes if linha.situacao not in receitas.RESOLVE_COMPRANDO],
@@ -410,10 +705,59 @@ class Cozinha:
             **self._orcamento(),
         }
 
+    def registrar_opiniao(self, receita_id: str, gostou: bool, observacao: str = "") -> dict:
+        receita = self._receita(receita_id)
+        if not isinstance(gostou, bool):
+            raise EntradaInvalida("Informe 'gostou' como verdadeiro ou falso.")
+        saiu_do_cardapio = receita.aceita and not gostou
+        receita.opiniao, receita.observacao = (GOSTOU if gostou else NAO_GOSTOU), str(observacao or "").strip()
+        if not gostou:
+            receita.aceita, receita.preco = False, None
+        self._salvar()
+        situacao, faltas = self._situacao(receita, self._analise(receita.id), self._viabilidade(receita))
+        resposta = {"ok": True, "receita_id": receita.id, "nome": receita.nome, "situacao_do_prato": situacao, "o_que_falta": faltas}
+        compras = [compra.id for compra in self.estado.compras if compra.receita_id == receita.id]
+        if not gostou and compras:
+            resposta["aviso"] = (
+                f"Há compras registradas para este prato ({', '.join(compras)}). Se ela não for mais comprar, "
+                "desfaça cada uma com remover_compra para devolver o valor ao orçamento."
+            )
+        if saiu_do_cardapio:
+            resposta["saiu_do_cardapio"] = True
+        return resposta
+
+    def aceitar_prato(self, receita_id: str) -> dict:
+        receita = self._receita(receita_id)
+        analise = self._analise(receita.id)
+        situacao, faltas = self._situacao(receita, analise, self._viabilidade(receita))
+        if not receita.aceita:
+            if situacao != PRONTA_PARA_ACEITAR:
+                raise PratoNaoLiberado(
+                    f"'{receita.nome}' ainda não pode ser aceito.",
+                    como_resolver="Resolva o que falta, na ordem da lista.",
+                    situacao_do_prato=situacao,
+                    o_que_falta=faltas,
+                )
+            receita.aceita = True
+            self._salvar()
+            situacao, faltas = self._situacao(receita, analise, self._viabilidade(receita))
+        return {
+            "ok": True,
+            "receita_id": receita.id,
+            "nome": receita.nome,
+            "situacao_do_prato": situacao,
+            "reservado_do_estoque": [
+                {"ingrediente": linha.item.nome, "quantidade": formatar_quantidade(linha.quantidade, linha.item.dimensao)}
+                for linha in analise.linhas
+                if linha.item is not None and linha.quantidade is not None
+            ],
+            "o_que_falta": faltas,
+        }
+
     # ------------------------------------------------------------- CMV e preço
 
     def calcular_cmv(self, receita_id: str) -> dict:
-        analise = self._analise_completa(receita_id)
+        analise = self._prato_aceito(receita_id)
         receita = analise.receita
         linhas = []
         for linha in analise.linhas:
@@ -468,7 +812,7 @@ class Cozinha:
         return saida
 
     def cenarios_de_preco(self, receita_id: str, margens: list | None = None, arredondar_para=precificacao.PASSO_PADRAO) -> dict:
-        analise = self._analise_completa(receita_id)
+        analise = self._prato_aceito(receita_id)
         cmv = analise.cmv_por_porcao
         taxa = precificacao.TAXA_PLATAFORMA
         minimo = precificacao.preco_minimo(cmv)
@@ -487,11 +831,14 @@ class Cozinha:
             },
             "cenarios": [self._cenario(c) for c in precificacao.cenarios(cmv, margens, taxa, dec(arredondar_para))],
             "observacao": precificacao.AVISO_CUSTOS,
-            "decisao": "A escolha do preço é da Dona Maria. Qualquer outro valor pode ser conferido com avaliar_preco.",
+            "decisao": (
+                "A escolha do preço é da Dona Maria. Outro valor pode ser conferido com avaliar_preco; "
+                "a escolha final é registrada com definir_preco."
+            ),
         }
 
     def avaliar_preco(self, receita_id: str, preco) -> dict:
-        analise = self._analise_completa(receita_id)
+        analise = self._prato_aceito(receita_id)
         cmv = analise.cmv_por_porcao
         avaliacao = precificacao.avaliar(cmv, preco)
         minimo = precificacao.preco_minimo(cmv)
@@ -512,3 +859,89 @@ class Cozinha:
         if avaliacao.da_prejuizo:
             saida["alerta"] = f"Este preço dá prejuízo. O mínimo para não perder dinheiro é {brl(minimo)}."
         return saida
+
+    def definir_preco(self, receita_id: str, preco) -> dict:
+        analise = self._prato_aceito(receita_id)
+        receita, cmv = analise.receita, analise.cmv_por_porcao
+        avaliacao = precificacao.avaliar(cmv, preco)
+        minimo = precificacao.preco_minimo(cmv)
+        if avaliacao.da_prejuizo:
+            raise EntradaInvalida(
+                f"{brl(avaliacao.preco)} fica abaixo do preço mínimo de {brl(minimo)}: cada porção vendida daria prejuízo.",
+                como_resolver="Mostre a conta à Dona Maria e peça outro valor, igual ou acima do mínimo.",
+                preco_minimo=brl(minimo),
+                conta=avaliacao.passo_a_passo(),
+            )
+        receita.preco = avaliacao.preco
+        self._salvar()
+        lucro_da_receita = avaliacao.lucro * receita.rendimento
+        return {
+            "ok": True,
+            "receita_id": receita.id,
+            "nome": receita.nome,
+            "situacao_do_prato": NO_CARDAPIO,
+            "preco_definido": brl(avaliacao.preco),
+            "voce_recebe": brl(avaliacao.recebe),
+            "lucro_por_porcao": brl(avaliacao.lucro),
+            "margem": percentual(avaliacao.margem),
+            "lucro_por_receita": brl(lucro_da_receita),
+            "conta_por_receita": f"{brl(avaliacao.lucro)} × {receita.rendimento} porções = {brl(lucro_da_receita)}",
+            "conta": avaliacao.passo_a_passo(),
+            "observacao": precificacao.AVISO_CUSTOS,
+        }
+
+    # ----------------------------------------------------------------- cardápio
+
+    def resumo_do_cardapio(self) -> dict:
+        self._catalogo()
+        cardapio, em_andamento, descartadas = [], [], []
+        for receita in self.estado.receitas.values():
+            analise = self._analise(receita.id)
+            situacao, faltas = self._situacao(receita, analise, self._viabilidade(receita))
+            if situacao == DESCARTADA:
+                descartadas.append({"nome": receita.nome, "motivo": receita.observacao or "a Dona Maria não quis fazer"})
+            elif not receita.aceita:
+                em_andamento.append({"receita_id": receita.id, "nome": receita.nome, "situacao_do_prato": situacao, "o_que_falta": faltas})
+            else:
+                prato = {
+                    "receita_id": receita.id,
+                    "nome": receita.nome,
+                    "rendimento_porcoes": receita.rendimento,
+                    "situacao_do_prato": situacao,
+                }
+                if not analise.completa:
+                    prato["pendencia"] = "O estoque mudou e este prato ficou sem algum ingrediente. Refaça a análise com analisar_receita."
+                else:
+                    cmv = analise.cmv_por_porcao
+                    prato["cmv_por_porcao"] = brl(cmv)
+                    if receita.preco is None:
+                        prato["preco"] = "ainda não definido"
+                    else:
+                        avaliacao = precificacao.avaliar(cmv, receita.preco)
+                        prato.update(
+                            preco=brl(avaliacao.preco),
+                            voce_recebe=brl(avaliacao.recebe),
+                            lucro_por_porcao=brl(avaliacao.lucro),
+                            margem=percentual(avaliacao.margem),
+                            lucro_por_receita=brl(avaliacao.lucro * receita.rendimento),
+                        )
+                cardapio.append(prato)
+        return {
+            "ok": True,
+            "cardapio": cardapio,
+            "pronto_para_lancar": bool(cardapio) and all(p["situacao_do_prato"] == NO_CARDAPIO and "pendencia" not in p for p in cardapio),
+            "em_andamento": em_andamento,
+            "descartadas": descartadas,
+            **self._orcamento(),
+            "compras": [
+                {
+                    "compra_id": compra.id,
+                    "ingrediente": compra.nome,
+                    "quantidade": formatar_quantidade(compra.quantidade, compra.dimensao),
+                    "pago": brl(compra.preco),
+                    "receita_id": compra.receita_id,
+                }
+                for compra in self.estado.compras
+            ],
+            "observacao": precificacao.AVISO_CUSTOS,
+        }

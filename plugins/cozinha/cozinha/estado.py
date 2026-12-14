@@ -1,7 +1,7 @@
 """Estado da consultoria, guardado em um arquivo JSON.
 
-É a memória estruturada do agente: despensa já normalizada, compras, orçamento, receitas e as
-correções de medida que a Dona Maria fez. Fica em disco para a conversa poder ser retomada em
+É a memória estruturada do agente: despensa já normalizada, compras, orçamento, receitas, o
+perfil da cozinha e as correções de medida que a Dona Maria fez. Fica em disco para a conversa poder ser retomada em
 outra sessão sem recarregar nem recalcular nada, e fica fora da janela de contexto do modelo,
 que só recebe os números que pedir.
 """
@@ -18,8 +18,9 @@ from pathlib import Path
 from .despensa import Item
 from .numeros import texto
 from .receitas import Receita
+from .viabilidade import PerfilCozinha
 
-VERSAO = 1
+VERSAO = 2
 ORCAMENTO_PADRAO = Decimal("80.00")  # orçamento para complementos informado no enunciado
 
 
@@ -69,6 +70,7 @@ class Estado:
     compras: list[Compra] = field(default_factory=list)
     receitas: dict[str, Receita] = field(default_factory=dict)
     conversoes: dict[str, dict] = field(default_factory=dict)  # correções de medida, por chave de item
+    cozinha: PerfilCozinha = field(default_factory=PerfilCozinha)  # o que a Dona Maria já respondeu
     proxima_compra: int = 1
 
     @property
@@ -90,6 +92,7 @@ class Estado:
             "compras": [compra.como_dict() for compra in self.compras],
             "receitas": {chave: receita.como_dict() for chave, receita in self.receitas.items()},
             "conversoes": self.conversoes,
+            "cozinha": self.cozinha.como_dict(),
             "proxima_compra": self.proxima_compra,
         }
 
@@ -104,6 +107,7 @@ class Estado:
             compras=[Compra.de_dict(compra) for compra in dados.get("compras", [])],
             receitas={chave: Receita.de_dict(receita) for chave, receita in dados.get("receitas", {}).items()},
             conversoes=dict(dados.get("conversoes", {})),
+            cozinha=PerfilCozinha.de_dict(dados.get("cozinha", {})),
             proxima_compra=int(dados.get("proxima_compra", 1)),
         )
 
