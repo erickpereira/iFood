@@ -17,6 +17,9 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 
+# Certificado que o Gradio baixa ao abrir um link público (share=True)
+.gradio/
+
 # Estado do servidor de cálculo quando executado fora do Hermes
 .cozinha/
 
