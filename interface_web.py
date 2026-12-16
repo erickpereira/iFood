@@ -354,7 +354,7 @@ def principal(argumentos: list[str] | None = None) -> int:
     criar_interface(opcoes).launch(
         server_name="127.0.0.1",
         server_port=escolhas.porta,
-        share=True,
+        share=False,
         inbrowser=not escolhas.sem_navegador,
         footer_links=["gradio", "settings"],
     )
