@@ -13,7 +13,7 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Persona inicial (`SOUL.md`) e modelo configurado (`config.yaml`) | Feito |
 | Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito |
 | Perfil da cozinha, viabilidade e aceitação do prato, com as travas do fluxo no código | Feito |
-| Testes automatizados | 354, todos passando (12 deles sobem a página web e só rodam com o Gradio instalado) |
+| Testes automatizados | 367, todos passando (17 deles sobem a página web e só rodam com o Gradio instalado) |
 | Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em uma conversa de quatro rodadas, da planilha ao prato precificado (ver [Como usar](#como-usar)) |
 | Pesquisa de receitas reais na web | Feita e conferida com o agente, sem chave de busca |
 | Skills: roteiro da consultoria e três etapas | Feitas e conferidas com o agente (ver [Skills](#skills)) |
@@ -239,6 +239,7 @@ A página é uma casca do comando do terminal. Cada mensagem vira uma chamada `h
 |---|---|
 | Segunda mensagem em diante | Continua a mesma sessão do Hermes. Cada aba do navegador tem a sua |
 | Limpar a conversa (lixeira) ou recarregar a página | Abre uma sessão nova e esvazia os bastidores. O cardápio continua, porque mora no estado do plugin, e a consultora o consulta ao começar |
+| Botão "Reiniciar atendimento" | Depois de uma confirmação, apaga o que a consultoria guardou e abre uma conversa nova. Detalhes em [Reiniciar o atendimento](#reiniciar-o-atendimento) |
 | Enquanto a consultora trabalha | A caixa de texto fica travada, os bastidores recebem cada passo assim que ele acontece e a resposta chega inteira no fim |
 | Mensagens de duas abas ao mesmo tempo | Entram em fila, uma rodada por vez: o estado do cardápio é um só por perfil |
 | Aba fechada no meio de uma rodada | O comando do Hermes é encerrado e a fila fica livre para a próxima aba. O que as ferramentas já gravaram continua gravado |
@@ -264,6 +265,21 @@ De onde vêm os passos: o Hermes grava cada mensagem da sessão no banco SQLite 
 
 Sobre o raciocínio: o Hermes só pede à API o raciocínio resumido quando o esforço de raciocínio é informado. Por isso a página informa `--reasoning medium` a cada rodada. Pela documentação da API, `medium` é o esforço que o `claude-opus-5-5` e o `claude-haiku-5-5` já usam quando nada é informado, de modo que a opção muda o que fica visível, não o quanto o modelo pensa. `--raciocinio` aceita outro nível (`low`, `high`, `xhigh`, `max`) ou `perfil`, que não informa nada: vale a configuração do perfil e o item "O modelo pensou" deixa de aparecer. O que a API devolve é um resumo, não o raciocínio bruto, e nos testes ele veio em inglês.
 
+#### Reiniciar o atendimento
+
+O botão "Reiniciar atendimento", no alto da página, faz pela página o que a seção [Memória](#memória) descreve à mão: recomeça a consultoria do zero. O primeiro clique só abre um aviso com o que será apagado; quem apaga é o botão "Sim, apagar tudo e recomeçar", e "Cancelar" fecha o aviso sem mexer em nada.
+
+Confirmado o reinício, a página faz, nesta ordem:
+
+1. encerra a rodada que estiver em andamento na aba;
+2. para o processo de apoio do Hermes (`hermes gateway stop`), que mantém o servidor de cálculo ligado com o estado em memória;
+3. apaga, na pasta do perfil, o estado e o diário das ferramentas (`estado.json` e `diario.jsonl`) e a memória de preferências (`memories/*.md`);
+4. limpa a conversa e os bastidores e esquece a sessão, de modo que a mensagem seguinte abre uma conversa nova.
+
+Uma linha abaixo do cabeçalho diz, com a hora, o que foi feito. Se o processo de apoio não parar, nada é apagado, a conversa fica como estava e a linha traz o motivo. O histórico de sessões (`state.db`), a configuração, a persona e a planilha não são tocados.
+
+O reinício entra na mesma fila das rodadas. Se outra aba estiver no meio de uma rodada, ele espera essa rodada terminar; a rodada da própria aba é interrompida.
+
 #### O que foi conferido
 
 Com o agente real: duas mensagens digitadas por automação em um Chrome sem janela, com o `claude-haiku-5-5`, em um perfil separado e zerado antes do teste.
@@ -277,6 +293,14 @@ A leitura do banco também foi conferida contra as 30 sessões reais do perfil d
 
 Com o comando do Hermes trocado por um de mentira, em um navegador: fechar a aba no meio de uma rodada encerrou o comando em menos de um segundo e a aba seguinte foi atendida; um resultado de ferramenta contendo `<script>` e `${1+1}` apareceu como texto e nada foi executado; limpar a conversa esvaziou a coluna.
 
+O reinício foi conferido do mesmo modo, com o agente real (`claude-haiku-5-5`, perfil separado) em um Chrome sem janela:
+
+- **Com respostas já gravadas.** Depois de duas rodadas (13 e 11 segundos), o estado tinha a despensa e a resposta "fogão de 4 bocas". "Cancelar" fechou o aviso e manteve o estado e a conversa. A confirmação levou 5,2 segundos: a pasta de dados do plugin ficou vazia, o processo de apoio parou e a conversa sumiu da tela. A mensagem seguinte abriu outra sessão, e à pergunta sobre o fogão a consultora respondeu "eu não sei quantas bocas ele tem, e não vou chutar".
+- **Com uma rodada em andamento.** O reinício pedido no meio da segunda rodada interrompeu a rodada, esvaziou a pasta de dados e parou o processo de apoio em 4,5 segundos. A mensagem seguinte carregou a planilha de novo e encontrou o cardápio vazio.
+- **Custo:** as quatro conversas dessa conferência somaram US$ 0,008, pela estimativa do Hermes.
+
+Com o comando de mentira, no navegador: o reinício no meio de uma rodada só parou o processo de apoio depois de o comando da rodada estar encerrado, e a caixa de texto voltou a aceitar mensagens; quando a parada do processo de apoio falha, a linha de recado traz o motivo, nada é apagado e a conversa continua na tela.
+
 #### O que a página não faz
 
 - **Não é para ser exposta na rede.** Ela atende só em `127.0.0.1`, sem senha e sem link público. Quem consegue abri-la gasta o crédito da chave, usa a busca na web do agente e vê, nos bastidores, os argumentos e os resultados das ferramentas, inclusive o caminho da planilha.
@@ -285,6 +309,8 @@ Com o comando do Hermes trocado por um de mentira, em um navegador: fechar a aba
 - **Não mantém um detalhe aberto durante a rodada.** Quando chega um passo novo a coluna é redesenhada e volta ao fim da lista; os detalhes ficam para ler depois que a resposta chega.
 - **Não mostra resultados enormes inteiros.** Argumentos e resultados são cortados em 6.000 caracteres, com aviso; o conteúdo completo está no `state.db`.
 - **Não recebe a planilha pelo navegador.** O arquivo é lido da pasta, como no terminal.
+- **Não desfaz um reinício.** Não fica cópia do estado apagado. O que a planilha traz é recarregado; receitas, compras, respostas sobre a cozinha e preços precisam ser refeitos na conversa.
+- **Não reinicia as outras abas.** O estado apagado é o de todas, mas só a aba que pediu o reinício volta ao começo. As outras continuam mostrando a conversa antiga e a sessão antiga até serem recarregadas.
 - **Não deixa refazer nem desfazer uma rodada.** A rodada já foi gravada na sessão e as ferramentas já mexeram no cardápio; a decisão está em [Decisões de arquitetura](#decisões-de-arquitetura).
 - **Não preserva colunas alinhadas com espaços.** O texto da conversa é exibido como Markdown: negrito e listas aparecem formatados, e uma conta alinhada em colunas vira linhas simples, uma por valor. Uma fala começada por hífen aparece como item de lista.
 
@@ -448,13 +474,15 @@ As skills dizem como conduzir; quem garante a ordem são as travas. Se o modelo 
 
 Tudo o que é número ou alimenta uma trava fica no estado do plugin, gravado e conferido pelas ferramentas. O modelo não carrega esse estado no contexto: consulta quando precisa, e o roteiro manda começar toda conversa por `resumo_do_cardapio`. A memória nativa é texto livre com limite de 2.200 e 1.375 caracteres; o roteiro proíbe anotar nela quantidades, custos e preços, porque uma cópia em texto envelhece e passa a contradizer as ferramentas.
 
-Para recomeçar do zero:
+Para recomeçar do zero, use o botão "Reiniciar atendimento" da [página web](#reiniciar-o-atendimento) ou, pelo terminal, com a página fechada:
 
 ```bash
+hermes gateway stop
 rm -f ~/.hermes/profiles/sabor-da-maria/plugin-data/agent-plugin-cozinha-*/{estado.json,diario.jsonl}
 rm -f ~/.hermes/profiles/sabor-da-maria/memories/*.md
-hermes gateway stop
 ```
+
+A parada vem primeiro: o servidor de cálculo fica ligado dentro do processo de apoio com o estado em memória, e gravaria o estado antigo de volta na operação seguinte.
 
 O diário não é lido pelo agente. É uma trilha de auditoria: mostra o que ele tentou, em que ordem, e quantas vezes uma trava recusou. As avaliações de conversa se apoiam nele.
 
@@ -466,7 +494,7 @@ uv run --no-project --with-requirements requirements-dev.txt pytest
 
 Requer o `uv` no `PATH`. Quem só tem o do Hermes pode usar `~/.hermes/tools/uv-*/uv` no lugar de `uv`. O `--no-project` evita criar um `.venv` na raiz. Isso importa porque, pelo código do Hermes, o instalador de distribuições recusa uma pasta de origem que contenha links simbólicos, e todo `.venv` contém.
 
-São 354 testes. O comando acima roda 342 em cerca de 15 segundos e pula os 12 que sobem a página web, porque eles precisam do Gradio. Para rodar todos, em cerca de 30 segundos:
+São 367 testes. O comando acima roda 350 em cerca de 20 segundos e pula os 17 que sobem a página web, porque eles precisam do Gradio. Para rodar todos, em cerca de 40 segundos:
 
 ```bash
 uv run --no-project --with-requirements requirements-dev.txt --with "gradio>=6,<7" pytest
@@ -487,7 +515,7 @@ Eles cobrem:
 - o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio;
 - as verificações usadas nas avaliações de conversa, para que um "passou" no relatório signifique alguma coisa, e a condução da conversa simulada, com o agente e a Dona Maria trocados por roteiros fixos;
 - o diário das chamadas de ferramenta;
-- a interface web, com o comando do Hermes trocado por um de mentira que anota como foi chamado e grava as mensagens em um banco de sessões de mentira: a montagem do comando, a continuidade da sessão por aba, a sessão nova ao limpar a conversa, a fila quando duas abas escrevem ao mesmo tempo, os passos chegando aos bastidores antes da resposta, o comando encerrado quando a rodada é abandonada, as falhas (erro, resposta vazia, tempo esgotado, comando ausente, banco de sessões ilegível) e a ausência de refazer e desfazer na página;
+- a interface web, com o comando do Hermes trocado por um de mentira que anota como foi chamado e grava as mensagens em um banco de sessões de mentira: a montagem do comando, a continuidade da sessão por aba, a sessão nova ao limpar a conversa, a fila quando duas abas escrevem ao mesmo tempo, os passos chegando aos bastidores antes da resposta, o comando encerrado quando a rodada é abandonada, as falhas (erro, resposta vazia, tempo esgotado, comando ausente, banco de sessões ilegível) e a ausência de refazer e desfazer na página e o reinício do atendimento (a parada do processo de apoio antes de apagar, só os arquivos do atendimento apagados, nada apagado quando a parada falha ou não termina, a rodada em andamento encerrada antes, a confirmação em dois cliques e a fila compartilhada com as rodadas);
 - os bastidores: a leitura das mensagens no formato em que o Hermes as grava (ferramentas do plugin dentro do envelope `tool_call`, resultados dentro da moldura de conteúdo externo), recusas, rodadas, cortes de textos longos, banco ausente ou em outro formato, leitura que não altera o banco e o HTML com todo conteúdo externo escapado;
 - o contrato entre as skills e o código: toda ferramenta, campo e etapa citados em uma skill precisa existir no plugin, e o roteiro precisa cobrir todas as etapas. Renomear uma ferramenta sem atualizar a skill faz um teste falhar.
 
@@ -499,6 +527,8 @@ Para confirmar que a suíte pega erro, regras foram alteradas de propósito em u
 Hoje as catorze alterações fazem testes falhar.
 
 Na revisão do CMV e do preço foram mais catorze, sobre as regras acrescentadas ali: custo médio ponderado pelo comprado em vez do estoque, custo unitário dividido pelo estoque, preço abaixo do mínimo sem tirar o prato do pronto (duas formas), aviso de custo alterado omitido, cenários com preço repetido, cenários com uma ou cinco margens, margens repetidas contadas, nota de arredondamento do mínimo sempre presente, margem por extenso com o divisor errado (duas formas), estado antigo lido sem conversão, compra desfeita sem devolver o custo e embalagem sem converter a compra. Treze foram pegas de imediato; a da compra desfeita passou, e ganhou um teste com duas compras do mesmo ingrediente.
+
+No botão de reinício foram mais catorze: apagar antes de parar o processo de apoio, ignorar a falha da parada, não encerrar a rodada em andamento, apagar o estado de qualquer plugin, apagar tudo da pasta de memórias, não apagar as memórias, não esquecer a sessão da aba, tirar o reinício da fila das rodadas, reiniciar já no primeiro clique, não cancelar a rodada da aba, pôr o reinício no mesmo evento do cancelamento, abrir a página com o aviso à mostra, parar sem limite de espera e limpar a conversa quando o reinício falha. Todas foram pegas.
 
 Na página e nos bastidores foram mais cinco, do mesmo modo: fila desligada, comando não encerrado ao abandonar a rodada, busca da sessão ignorando o que já estava gravado antes da rodada, resultado de ferramenta entrando no HTML sem escapar e envelope `tool_call` não desfeito. Todas foram pegas.
 
@@ -618,7 +648,7 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 | `plugins/cozinha/cozinha/` | Regra de negócio: `unidades`, `conversoes`, `despensa`, `receitas`, `viabilidade`, `precificacao`, `estado`, `servico` |
 | `plugins/cozinha/skills/` | As quatro skills: o roteiro e uma por etapa |
 | `tests/` | Testes do pacote, do servidor, do contrato das skills e das verificações de avaliação |
-| `interface_web.py` | Página de conversa para o navegador; chama o mesmo comando do terminal e acompanha a rodada |
+| `interface_web.py` | Página de conversa para o navegador; chama o mesmo comando do terminal, acompanha a rodada e reinicia o atendimento |
 | `bastidores.py` | Lê do banco de sessões do Hermes os passos de uma conversa e monta a coluna lateral da página |
 | `docs/interface-web.png` | Captura de tela de uma conversa real pela página, com os bastidores |
 | `avaliacoes/` | Avaliações de conversa: cenários, a Dona Maria simulada, o condutor do agente, as verificações e os resultados |
@@ -666,6 +696,7 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 - **Página montada à mão, sem refazer nem desfazer.** O componente de conversa pronto do Gradio sempre oferece "tentar novamente" e "desfazer" em cada resposta. O teste no navegador mostrou os dois botões, e neste agente eles enganariam: refazer mandaria a mesma fala a uma sessão que já a recebeu, com risco de registrar a mesma compra duas vezes, e desfazer só apagaria a fala da tela. A página usa os componentes soltos, sem esses eventos, e um teste falha se eles voltarem.
 - **Bastidores lidos do banco de sessões do Hermes, sem instrumentar o agente.** O Hermes já grava cada mensagem, pedido de ferramenta e resultado no `state.db` do perfil no instante em que acontece; na sonda feita antes de escrever a coluna, que olhava o banco a cada dois décimos de segundo, cada linha já estava lá na primeira ou na segunda olhada depois do evento. Ler esse banco, somente para leitura, dá a sequência completa e ao vivo sem mudar o agente: o comando, o perfil e a configuração são os mesmos do terminal. O diário do plugin não serviria sozinho, porque só vê as ferramentas do plugin: ficariam de fora a busca na web, as skills e o que o modelo pensou e disse. O custo é depender de um formato interno do Hermes; por isso a versão está fixada, a leitura falha de forma branda e um teste cobre o banco em outro formato.
 - **Raciocínio resumido pedido por rodada, sem mudar o perfil.** Sem esforço de raciocínio informado, o Hermes não envia o parâmetro e a API devolve os blocos de raciocínio vazios: nas sessões das avaliações nenhum trazia texto. Em vez de alterar o `config.yaml` da distribuição, que é a configuração avaliada, a página informa o esforço na chamada (`--reasoning medium`). O valor é o que os dois modelos usados já adotam por padrão, segundo a documentação da API, e a opção `--raciocinio perfil` desliga isso.
+- **Reinício pela página: parar antes de apagar, e só depois de confirmar.** O servidor de cálculo fica ligado dentro do processo de apoio do Hermes com o estado em memória, e gravaria o estado antigo de volta se só os arquivos fossem apagados; por isso o reinício para esse processo primeiro, e não apaga nada se ele não parar. Antes ainda, encerra o comando de uma rodada em andamento, sem contar com o meio segundo que a rodada interrompida leva para fazer isso sozinha. A confirmação é um segundo botão, e não uma janela do navegador, para continuar em Python e poder ser testada. No Gradio, o cancelamento da rodada e o reinício precisaram ficar em eventos encadeados: no mesmo evento, o reinício entrava na fila atrás da rodada antes de ela ser cancelada e esperava a rodada inteira (27 segundos no teste, contra menos de um). O resultado vai para uma linha fixa, porque o aviso flutuante do Gradio aparece em cima do próprio botão.
 - **Rodada abandonada é rodada encerrada.** Se a aba é fechada no meio de uma rodada, a página encerra o comando do Hermes. Ninguém leria a resposta, e uma rodada órfã poderia correr junto com a seguinte sobre o mesmo estado, que é o que a fila existe para impedir. Cada chamada de ferramenta já concluída continua gravada.
 - **Avaliar pelo estado e pela origem dos números, não por um modelo juiz.** O que importa neste agente é verificável: se ele registrou o que a cliente disse, se cobrou o que ela informou, se o número dito saiu de uma ferramenta. Um juiz automático acrescentaria custo e outra fonte de erro para responder perguntas que o estado gravado já responde.
 - **Diário das chamadas de ferramenta.** O plugin grava cada chamada, aceita ou recusada. Custa uma linha por chamada e dá a quem opera o agente a resposta para "o que ele tentou fazer?", além de alimentar as avaliações.

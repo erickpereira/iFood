@@ -1,4 +1,4 @@
-"""Testes da interface web: a montagem do comando, a continuidade da conversa, os bastidores e o tratamento de falhas.
+"""Testes da interface web: a montagem do comando, a continuidade da conversa, os bastidores, o reinício e as falhas.
 
 O Hermes é trocado por um comando de mentira que anota como foi chamado. Assim os testes exercitam o
 subprocesso de verdade (argumentos, pasta de trabalho, relatório de uso, código de saída) sem gastar
@@ -20,7 +20,9 @@ import pytest
 import banco_de_mentira
 import bastidores
 import interface_web
-from interface_web import Opcoes, acompanhar, comando, conferir_instalacao, responder
+from interface_web import Opcoes, acompanhar, comando, conferir_instalacao, reiniciar_atendimento, responder
+
+PASTA_DO_PERFIL_DE_VERDADE = interface_web.pasta_do_perfil
 
 HERMES_DE_MENTIRA = '''#!{python}
 """Faz o papel do comando do Hermes: anota a chamada, grava o relatório de uso e responde."""
@@ -29,6 +31,29 @@ from pathlib import Path
 
 aqui = Path(__file__).parent
 argumentos = sys.argv[1:]
+if argumentos[:2] == ["gateway", "stop"]:
+    # Parada do processo de apoio: anota se o estado ainda existia e em que ordem ela veio em relação às rodadas.
+    estado = list((aqui / "perfil" / "plugin-data").glob("agent-plugin-cozinha-*/estado.json"))
+    rodada_viva = False
+    if (aqui / "rodada.pid").exists():
+        try:
+            os.kill(int((aqui / "rodada.pid").read_text()), 0)
+            rodada_viva = True
+        except ProcessLookupError:
+            pass
+    registro = {{"argumentos": argumentos, "estado_existia": bool(estado), "rodada_viva": rodada_viva}}
+    with (aqui / "paradas.jsonl").open("a") as arquivo:
+        arquivo.write(json.dumps(registro) + "\\n")
+    with (aqui / "ordem.txt").open("a") as ordem:
+        ordem.write("parou\\n")
+    if (aqui / "parada-lenta").exists():
+        time.sleep(30)
+    if (aqui / "parada-falha").exists():
+        print("\\x1b[31mnão foi possível parar\\x1b[0m", file=sys.stderr)
+        sys.exit(1)
+    print("Stopped gateway for this profile")
+    sys.exit(0)
+(aqui / "rodada.pid").write_text(str(os.getpid()))
 mensagem = next(a.split("=", 1)[1] for a in argumentos if a.startswith("--oneshot="))
 retomada = argumentos[argumentos.index("--resume") + 1] if "--resume" in argumentos else ""
 chamadas = aqui / "chamadas.jsonl"
@@ -104,6 +129,8 @@ def opcoes(hermes: Path, tmp_path: Path, monkeypatch) -> Opcoes:
     pasta.mkdir()
     # Os bastidores procuram o banco de sessões ao lado do comando de mentira, nunca na pasta real do Hermes.
     monkeypatch.setattr(bastidores, "banco_do_perfil", lambda perfil: hermes.parent / "state.db")
+    # O mesmo vale para o reinício: nenhum teste alcança um perfil de verdade.
+    monkeypatch.setattr(interface_web, "pasta_do_perfil", lambda perfil: hermes.parent / "perfil")
     monkeypatch.setattr(interface_web, "INTERVALO", 0.1)
     return Opcoes(perfil="perfil-de-teste", pasta=pasta, hermes=str(hermes), limite=20)
 
@@ -113,6 +140,40 @@ def banco(hermes: Path) -> Path:
     """Banco de sessões de mentira; com ele criado, o comando de mentira grava as mensagens de cada rodada."""
     (hermes.parent / "roteiro.json").write_text(json.dumps(ROTEIRO), encoding="utf-8")
     return banco_de_mentira.criar(hermes.parent / "state.db")
+
+
+DADOS_DO_PLUGIN = "plugin-data/agent-plugin-cozinha-abc123"
+# O que um atendimento deixa gravado no perfil, e que o reinício apaga.
+DO_ATENDIMENTO = {f"{DADOS_DO_PLUGIN}/estado.json", f"{DADOS_DO_PLUGIN}/diario.jsonl", "memories/MEMORY.md", "memories/USER.md"}
+# O que mora no mesmo perfil e não é do atendimento.
+DO_PERFIL = {
+    f"{DADOS_DO_PLUGIN}/anotacao.txt",
+    "plugin-data/outro-plugin/estado.json",
+    "memories/rascunho.txt",
+    "state.db",
+    "config.yaml",
+    ".env",
+    "SOUL.md",
+}
+
+
+@pytest.fixture
+def perfil(hermes: Path) -> Path:
+    """Perfil de mentira, ao lado do comando de mentira, com um atendimento gravado."""
+    pasta = hermes.parent / "perfil"
+    for caminho in DO_ATENDIMENTO | DO_PERFIL:
+        (pasta / caminho).parent.mkdir(parents=True, exist_ok=True)
+        (pasta / caminho).write_text("conteúdo", encoding="utf-8")
+    return pasta
+
+
+def arquivos(pasta: Path) -> set[str]:
+    return {str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*") if arquivo.is_file()}
+
+
+def paradas(hermes: Path) -> list[dict]:
+    arquivo = hermes.parent / "paradas.jsonl"
+    return [json.loads(linha) for linha in arquivo.read_text().splitlines()] if arquivo.exists() else []
 
 
 def chamadas(hermes: Path) -> list[dict]:
@@ -319,10 +380,84 @@ def test_estourar_o_limite_tambem_encerra_o_comando(opcoes, hermes):
     assert (hermes.parent / "ordem.txt").read_text().split() == ["entrou"]
 
 
+# ------------------------------------------------- reiniciar o atendimento
+
+
+def test_reiniciar_para_o_processo_de_apoio_e_so_depois_apaga(opcoes, hermes, perfil):
+    """O servidor de cálculo guarda o estado em memória: apagado o arquivo com ele ligado, o estado antigo voltaria."""
+    resultado = reiniciar_atendimento(opcoes)
+    assert resultado.feito
+    (parada,) = paradas(hermes)
+    assert parada["argumentos"] == ["gateway", "stop"] and parada["estado_existia"]
+    assert set(resultado.apagados) == DO_ATENDIMENTO
+    assert "Atendimento reiniciado" in resultado.mensagem and "4 arquivos" in resultado.mensagem
+
+
+def test_reiniciar_encerra_antes_a_rodada_que_ficou_em_andamento(opcoes, hermes, perfil):
+    """A rodada interrompida pela página leva até meio segundo para encerrar o comando; o reinício não espera por isso."""
+    ordem = hermes.parent / "ordem.txt"
+    retratos = acompanhar("DEVAGAR", [], "", opcoes)
+    for _ in retratos:
+        if ordem.exists():
+            break
+    assert reiniciar_atendimento(opcoes).feito  # ninguém fechou a rodada: é o reinício que encerra o comando dela
+    (parada,) = paradas(hermes)
+    assert parada["rodada_viva"] is False and parada["estado_existia"]
+    retratos.close()
+    time.sleep(2)  # o comando de mentira escreveria "saiu" 1,5 s depois de "entrou"
+    assert ordem.read_text().split() == ["entrou", "parou"]
+    assert interface_web.encerrar_rodadas() == 0  # e não sobra nada registrado como em andamento
+
+
+def test_reiniciar_apaga_so_o_que_e_do_atendimento(opcoes, perfil):
+    """Sessões, configuração, credenciais, dados de outro plugin e arquivos de nome parecido ficam onde estão."""
+    assert arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+    reiniciar_atendimento(opcoes)
+    assert arquivos(perfil) == DO_PERFIL
+
+
+def test_reiniciar_sem_nada_gravado_nao_e_erro(opcoes, hermes, perfil):
+    reiniciar_atendimento(opcoes)
+    de_novo = reiniciar_atendimento(opcoes)
+    assert de_novo.feito and de_novo.apagados == ()
+    assert "Não havia nada gravado" in de_novo.mensagem
+    assert len(paradas(hermes)) == 2  # o processo de apoio é parado mesmo assim: ele pode ter estado em memória
+
+
+def test_reiniciar_em_perfil_que_nunca_conversou(opcoes, hermes):
+    resultado = reiniciar_atendimento(opcoes)  # a pasta do perfil de mentira nem existe
+    assert resultado.feito and resultado.apagados == ()
+
+
+def test_se_o_processo_de_apoio_nao_para_nada_e_apagado(opcoes, hermes, perfil):
+    (hermes.parent / "parada-falha").touch()
+    resultado = reiniciar_atendimento(opcoes)
+    assert not resultado.feito
+    assert "código 1" in resultado.mensagem and "Nada foi apagado" in resultado.mensagem
+    assert "Saída do comando: não foi possível parar" in resultado.mensagem and "\x1b" not in resultado.mensagem
+    assert arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+
+
+def test_parada_que_nao_termina_tem_limite_e_nada_e_apagado(opcoes, hermes, perfil, monkeypatch):
+    monkeypatch.setattr(interface_web, "LIMITE_DA_PARADA", 1)
+    (hermes.parent / "parada-lenta").touch()
+    resultado = reiniciar_atendimento(opcoes)
+    assert not resultado.feito and "não parou em 1 segundos" in resultado.mensagem
+    assert arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+
+
+def test_reiniciar_sem_o_comando_do_hermes_nao_apaga_nada(opcoes, perfil, tmp_path):
+    sem_comando = Opcoes(perfil=opcoes.perfil, pasta=opcoes.pasta, hermes=str(tmp_path / "nao-existe"))
+    resultado = reiniciar_atendimento(sem_comando)
+    assert not resultado.feito and "Não encontrei o comando do Hermes" in resultado.mensagem
+    assert arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+
+
 # ---------------------------------------------------- conferir_instalacao
 
 
 def test_conferencia_aponta_o_que_falta(opcoes, tmp_path, monkeypatch):
+    monkeypatch.setattr(interface_web, "pasta_do_perfil", PASTA_DO_PERFIL_DE_VERDADE)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     assert "perfil 'perfil-de-teste' não está instalado" in conferir_instalacao(opcoes)
     (tmp_path / ".hermes" / "profiles" / "perfil-de-teste").mkdir(parents=True)
@@ -332,6 +467,7 @@ def test_conferencia_aponta_o_que_falta(opcoes, tmp_path, monkeypatch):
 
 
 def test_sem_perfil_instalado_a_pagina_nao_sobe(opcoes, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(interface_web, "pasta_do_perfil", PASTA_DO_PERFIL_DE_VERDADE)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(interface_web, "HERMES", opcoes.hermes)
     monkeypatch.setattr(interface_web, "criar_interface", lambda _: pytest.fail("a página não deveria ser montada"))
@@ -495,3 +631,92 @@ def test_a_pagina_nao_oferece_refazer_nem_desfazer_uma_rodada(interface):
     eventos = {evento for dependencia in interface.get_config_file()["dependencies"] for _, evento in dependencia["targets"]}
     assert {"submit", "clear"} <= eventos
     assert not eventos & {"retry", "undo", "edit"}
+
+
+# ------------------------------------------- reiniciar o atendimento pela página
+
+
+def _evento(interface, nome: str) -> dict:
+    return next(d for d in interface.get_config_file()["dependencies"] if d["api_name"] == nome)
+
+
+def test_o_botao_de_reiniciar_so_abre_a_confirmacao(interface, hermes, perfil):
+    """Reiniciar apaga dados: o primeiro clique mostra o aviso, e desistir o esconde; nenhum dos dois toca no perfil."""
+    blocos = interface.get_config_file()
+    por_id = {componente["id"]: componente for componente in blocos["components"]}
+    pedir, desistir = _evento(interface, "pedir_reinicio"), _evento(interface, "desistir_do_reinicio")
+    assert [(por_id[i]["type"], por_id[i]["props"]["value"]) for i, _ in pedir["targets"]] == [("button", "Reiniciar atendimento")]
+    assert pedir["outputs"] == desistir["outputs"] and [por_id[i]["type"] for i in pedir["outputs"]] == ["group"]
+    aviso = por_id[pedir["outputs"][0]]
+    assert aviso["props"]["visible"] is False  # a página abre com o aviso escondido
+    assert interface.fns[pedir["id"]].fn().visible is True
+    assert interface.fns[desistir["id"]].fn().visible is False
+    assert paradas(hermes) == [] and arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+
+    def filhos(no):
+        return [no["id"], *(i for filho in no.get("children", []) for i in filhos(filho))]
+
+    no_do_aviso = next(no for no in _nos(blocos["layout"]) if no["id"] == aviso["id"])
+    botoes = [por_id[i]["props"]["value"] for i in filhos(no_do_aviso) if por_id[i]["type"] == "button"]
+    assert botoes == ["Sim, apagar tudo e recomeçar", "Cancelar"]
+
+
+def test_o_reinicio_entra_na_fila_das_rodadas_e_interrompe_a_da_propria_aba(interface):
+    """Uma fila só para rodadas e reinícios; o clique de confirmação também cancela a rodada em andamento nesta aba."""
+    blocos = interface.get_config_file()
+    por_id = {componente["id"]: componente for componente in blocos["components"]}
+    conversa, reinicio = _evento(interface, "conversa"), _evento(interface, "reiniciar")
+    filas = {(interface.fns[e["id"]].concurrency_id, interface.fns[e["id"]].concurrency_limit) for e in (conversa, reinicio)}
+    assert filas == {(interface_web.FILA_DO_AGENTE, 1)}
+    # O clique cancela a rodada e o reinício vem encadeado depois dele. Em um evento só, o reinício entraria
+    # na fila atrás da rodada antes de ela ser cancelada.
+    (cancelamento,) = [d for d in blocos["dependencies"] if d["cancels"]]
+    clique = next(d for d in blocos["dependencies"] if d["id"] == reinicio["trigger_after"])
+    assert cancelamento["cancels"] == [conversa["id"]]
+    assert cancelamento["targets"] == clique["targets"]
+    assert [(por_id[i]["props"]["value"], evento) for i, evento in clique["targets"]] == [("Sim, apagar tudo e recomeçar", "click")]
+
+
+def test_pela_pagina_reiniciar_apaga_o_atendimento_e_abre_conversa_nova(pagina, hermes, perfil, banco):
+    from gradio_client import Client
+
+    aba = Client(pagina, verbose=False)
+    _, tela_antes, _ = aba.predict("Oi!", [], api_name="/conversa")
+    recado, caixa, conversa, painel = aba.predict(api_name="/reiniciar")
+    assert "Atendimento reiniciado" in recado["value"] and recado["visible"] is True
+    assert conversa == [] and caixa["interactive"] is True
+    assert bastidores.VAZIO in painel and "Rodada 1" not in painel
+    assert arquivos(perfil) == DO_PERFIL
+    # Mesmo mandando a tela antiga junto, a sessão da aba foi esquecida: a mensagem seguinte abre outra.
+    aba.predict("Oi de novo!", tela_antes, api_name="/conversa")
+    assert retomadas(hermes) == [None, None]
+
+
+def test_reinicio_que_falha_avisa_e_deixa_a_conversa_como_estava(pagina, hermes, perfil):
+    from gradio_client import Client
+
+    (hermes.parent / "parada-falha").touch()
+    aba = Client(pagina, verbose=False)
+    _, tela_antes, _ = aba.predict("Oi!", [], api_name="/conversa")
+    recado, caixa, _, _ = aba.predict(api_name="/reiniciar")
+    assert "Nada foi apagado" in recado["value"] and recado["visible"] is True
+    assert caixa["interactive"] is True  # a caixa é destravada mesmo assim
+    assert arquivos(perfil) == DO_ATENDIMENTO | DO_PERFIL
+    aba.predict("Continuando", tela_antes, api_name="/conversa")
+    assert retomadas(hermes) == [None, "sessao-1"]  # a sessão da aba continua a mesma
+
+
+def test_o_reinicio_espera_a_rodada_de_outra_aba_terminar(pagina, hermes, perfil):
+    """Parar o processo de apoio no meio da rodada de outra pessoa derrubaria as ferramentas dela."""
+    from gradio_client import Client
+
+    ordem = hermes.parent / "ordem.txt"
+    rodada = Client(pagina, verbose=False).submit("DEVAGAR", [], api_name="/conversa")
+    for _ in range(100):
+        if ordem.exists():
+            break
+        time.sleep(0.05)
+    Client(pagina, verbose=False).predict(api_name="/reiniciar")
+    rodada.result(timeout=30)
+    assert ordem.read_text().split() == ["entrou", "saiu", "parou"]
+    assert arquivos(perfil) == DO_PERFIL

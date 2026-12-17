@@ -13,6 +13,9 @@ Ao lado da conversa, a coluna "Bastidores" mostra o que o agente fez em cada rod
 o raciocínio resumido do modelo, as ferramentas que ele decidiu chamar e o que elas responderam. Esses
 passos são lidos do banco de sessões do próprio Hermes (ver ``bastidores.py``).
 
+O botão "Reiniciar atendimento" apaga o que a consultoria guardou no perfil (estado e diário das ferramentas
+e as preferências anotadas) e abre uma conversa nova, depois de uma confirmação.
+
 Uso, a partir da pasta onde está a planilha:
 
     uv run --script interface_web.py
@@ -30,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -44,6 +48,14 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 INTERVALO = 0.5  # segundos entre uma leitura e outra dos bastidores durante a rodada
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
 ESFORCO_PADRAO = "medium"
+LIMITE_DA_PARADA = 60  # segundos de espera para o processo de apoio do Hermes parar
+# O que o reinício apaga em cada pasta de dados do plugin; a memória de preferências (memories/*.md) também sai.
+ARQUIVOS_DO_PLUGIN = ("estado.json", "diario.jsonl")
+# Rodadas e reinícios passam por esta fila, um de cada vez: o estado do cardápio é um só por perfil.
+FILA_DO_AGENTE = "agente"
+# Comandos de rodada iniciados por este processo e ainda não terminados. O reinício os encerra antes de apagar.
+_RODADAS_EM_ANDAMENTO: set[subprocess.Popen] = set()
+_TRAVA_DAS_RODADAS = threading.Lock()
 
 TITULO = "Sabor da Maria"
 DESCRICAO = (
@@ -54,6 +66,11 @@ DESCRICAO = (
 DESCRICAO_DOS_BASTIDORES = (
     "O que a consultora fez para responder, na ordem em que aconteceu: o raciocínio resumido do modelo, "
     "as ferramentas que ele decidiu chamar e o que elas devolveram."
+)
+AVISO_DO_REINICIO = (
+    "**Reiniciar o atendimento apaga tudo o que a consultoria guardou:** as receitas e a situação de cada uma, as compras, "
+    "as respostas sobre a cozinha, as correções de medida e as preferências anotadas. A planilha não é alterada, e o orçamento "
+    "volta ao valor inicial. Uma resposta em andamento nesta aba é interrompida. Não dá para desfazer."
 )
 # Rótulo do botão -> mensagem que ele coloca na caixa de texto.
 EXEMPLOS = {
@@ -177,6 +194,8 @@ def acompanhar(mensagem: str, historico: list, sessao: str, opcoes: Opcoes) -> I
             aviso = f"Não encontrei o comando do Hermes em `{opcoes.hermes}`. Confira a instalação descrita no README."
             yield Andamento(passos, "A rodada não começou.", resposta=aviso, sessao=sessao)
             return
+        with _TRAVA_DAS_RODADAS:
+            _RODADAS_EM_ANDAMENTO.add(processo)
         sessao_da_rodada = sessao
         try:
             while True:
@@ -197,6 +216,8 @@ def acompanhar(mensagem: str, historico: list, sessao: str, opcoes: Opcoes) -> I
             if processo.poll() is None:
                 processo.kill()
                 processo.wait()
+            with _TRAVA_DAS_RODADAS:
+                _RODADAS_EM_ANDAMENTO.discard(processo)
         relatorio = _relatorio_de_uso(arquivo_de_uso)
         resposta = _ANSI.sub("", arquivo_de_saida.read_text(encoding="utf-8", errors="replace")).strip()
         erros_do_comando = _ANSI.sub("", arquivo_de_erros.read_text(encoding="utf-8", errors="replace")).strip()
@@ -220,11 +241,85 @@ def responder(mensagem: str, historico: list, sessao: str, opcoes: Opcoes) -> tu
     return ultimo.resposta or "", ultimo.sessao
 
 
+def pasta_do_perfil(perfil: str) -> Path:
+    """Pasta do perfil no Hermes, onde ficam o estado do plugin, a memória e o banco de sessões."""
+    return Path.home() / ".hermes" / "profiles" / perfil
+
+
+@dataclass(frozen=True)
+class Reinicio:
+    """O que aconteceu ao reiniciar o atendimento."""
+
+    feito: bool
+    mensagem: str  # o que dizer a quem clicou
+    apagados: tuple[str, ...] = ()  # caminhos apagados, relativos à pasta do perfil
+
+
+def encerrar_rodadas() -> int:
+    """Encerra os comandos de rodada que ainda estiverem em andamento neste processo e devolve quantos eram.
+
+    Uma rodada interrompida pela página só encerra o próprio comando no intervalo seguinte de leitura dos
+    bastidores. Quem vai apagar o estado não pode contar com esse atraso.
+    """
+    with _TRAVA_DAS_RODADAS:
+        vivos = [processo for processo in _RODADAS_EM_ANDAMENTO if processo.poll() is None]
+    for processo in vivos:
+        processo.kill()
+        processo.wait()
+    return len(vivos)
+
+
+def reiniciar_atendimento(opcoes: Opcoes) -> Reinicio:
+    """Apaga o que o atendimento acumulou no perfil, para a próxima conversa começar do zero.
+
+    Saem o estado e o diário das ferramentas e a memória de preferências. O histórico de sessões fica: a
+    conversa seguinte abre uma sessão nova e não o lê.
+
+    A ordem importa. Primeiro é encerrado o comando de uma rodada que tenha ficado em andamento. Depois o
+    processo de apoio do Hermes é parado, e só então os arquivos são apagados. O servidor de cálculo roda
+    dentro desse processo com o estado em memória: apagado o arquivo com ele ligado, a operação seguinte
+    gravaria o estado antigo de volta. Se o processo não parar, nada é apagado.
+    """
+    encerrar_rodadas()
+    try:
+        parada = subprocess.run(
+            [opcoes.hermes, "gateway", "stop"], capture_output=True, text=True, timeout=LIMITE_DA_PARADA, stdin=subprocess.DEVNULL
+        )
+    except FileNotFoundError:
+        return Reinicio(False, f"Não encontrei o comando do Hermes em `{opcoes.hermes}`. Nada foi apagado.")
+    except subprocess.TimeoutExpired:
+        return Reinicio(False, f"O processo de apoio do Hermes não parou em {LIMITE_DA_PARADA} segundos. Nada foi apagado.")
+    if parada.returncode != 0:
+        detalhe = _ANSI.sub("", parada.stderr or parada.stdout).strip()[-300:]
+        aviso = f"Não consegui parar o processo de apoio do Hermes (código {parada.returncode}). Nada foi apagado."
+        return Reinicio(False, f"{aviso} Saída do comando: {detalhe}" if detalhe else aviso)
+    perfil = pasta_do_perfil(opcoes.perfil)
+    alvos = [dados / nome for dados in sorted((perfil / "plugin-data").glob("agent-plugin-cozinha-*")) for nome in ARQUIVOS_DO_PLUGIN]
+    alvos += sorted((perfil / "memories").glob("*.md"))
+    apagados: list[str] = []
+    for arquivo in alvos:
+        try:
+            arquivo.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as erro:
+            feitos = f" Já tinham sido apagados: {', '.join(apagados)}." if apagados else ""
+            return Reinicio(False, f"Não consegui apagar {arquivo.relative_to(perfil)}: {erro}.{feitos}", tuple(apagados))
+        apagados.append(str(arquivo.relative_to(perfil)))
+    if not apagados:
+        return Reinicio(True, "Atendimento reiniciado. Não havia nada gravado: a próxima mensagem começa do zero.")
+    mensagem = (
+        "Atendimento reiniciado. Foram apagados o estado da consultoria, o diário das ferramentas e as preferências anotadas "
+        f"({len(apagados)} arquivo{'' if len(apagados) == 1 else 's'}). A próxima mensagem começa do zero, com a despensa da planilha."
+    )
+    return Reinicio(True, mensagem, tuple(apagados))
+
+
 def conferir_instalacao(opcoes: Opcoes) -> str | None:
     """Devolve o que falta para a interface funcionar, ou ``None`` quando está tudo no lugar."""
     if not Path(opcoes.hermes).is_file():
         return f"Não encontrei o comando do Hermes em {opcoes.hermes}. Siga a instalação descrita no README."
-    perfil = Path.home() / ".hermes" / "profiles" / opcoes.perfil
+    perfil = pasta_do_perfil(opcoes.perfil)
     if not perfil.is_dir():
         return f"O perfil '{opcoes.perfil}' não está instalado ({perfil}). Siga a instalação descrita no README."
     if not opcoes.pasta.is_dir():
@@ -268,6 +363,19 @@ def criar_interface(opcoes: Opcoes):
             resposta, painel = f"A página não conseguiu chamar a consultora: {erro}", gr.skip()
         yield gr.Textbox(value="", interactive=True), [*com_a_fala, {"role": "assistant", "content": resposta}], sessao, painel
 
+    def ao_reiniciar():
+        """Reinicia o atendimento e devolve a página ao começo: conversa vazia, sessão nova, bastidores limpos e caixa destravada.
+
+        O resultado vai para a linha de recado, com a hora, e não para um aviso flutuante: os avisos do
+        Gradio aparecem no canto em que ficam este botão e a caixa dos bastidores, e os cobririam.
+        """
+        resultado = reiniciar_atendimento(opcoes)
+        recado = gr.Markdown(value=f"**{time.strftime('%H:%M')}** · {resultado.mensagem}", visible=True)
+        caixa_destravada = gr.Textbox(value="", interactive=True)  # a rodada interrompida não chegou a destravá-la
+        if not resultado.feito:
+            return gr.Group(visible=False), recado, caixa_destravada, gr.skip(), gr.skip(), gr.skip()
+        return gr.Group(visible=False), recado, caixa_destravada, [], "", bastidores.em_html([])
+
     with gr.Blocks(title=TITULO, analytics_enabled=False, fill_width=True) as pagina:
         with gr.Row():
             with gr.Column(scale=5):
@@ -275,6 +383,14 @@ def criar_interface(opcoes: Opcoes):
             # Fora da coluna que ela esconde, para continuar à mão quando só a conversa está na tela.
             with gr.Column(scale=1, min_width=220):
                 mostrar = gr.Checkbox(value=True, label="Mostrar os bastidores", container=False)
+                reiniciar = gr.Button("Reiniciar atendimento", size="sm")
+        # O reinício apaga dados: o primeiro botão só abre este aviso, e quem apaga é o botão de confirmação.
+        with gr.Group(visible=False) as confirmacao:
+            gr.Markdown(AVISO_DO_REINICIO)
+            with gr.Row():
+                confirmar = gr.Button("Sim, apagar tudo e recomeçar", variant="stop")
+                desistir = gr.Button("Cancelar")
+        recado = gr.Markdown(visible=False)  # o que o último reinício fez, ou por que não foi feito
         sessao = gr.State("")  # sessão do Hermes desta aba do navegador
         with gr.Row():
             with gr.Column(scale=3, min_width=360):
@@ -303,12 +419,25 @@ def criar_interface(opcoes: Opcoes):
             with gr.Column(scale=2, min_width=320) as coluna_dos_bastidores:
                 gr.Markdown(f"### Bastidores\n\n{DESCRICAO_DOS_BASTIDORES}")
                 painel = gr.HTML(value=bastidores.em_html([]), css_template=bastidores.ESTILO)
-        caixa.submit(
+        rodada = caixa.submit(
             ao_receber,
             inputs=[caixa, conversa, sessao],
             outputs=[caixa, conversa, sessao, painel],
             concurrency_limit=1,  # o estado do cardápio é um só por perfil: uma rodada por vez, de qualquer aba
+            concurrency_id=FILA_DO_AGENTE,
             api_name="conversa",
+        )
+        reiniciar.click(lambda: gr.Group(visible=True), outputs=[confirmacao], api_name="pedir_reinicio")
+        desistir.click(lambda: gr.Group(visible=False), outputs=[confirmacao], api_name="desistir_do_reinicio")
+        # O clique primeiro interrompe a rodada desta aba, o que encerra o comando do Hermes, e só então
+        # pede o reinício. Em um evento só, o reinício entraria na fila atrás da rodada antes de ela ser
+        # interrompida, e esperaria a rodada inteira. Na fila das rodadas, ele espera a de outra aba terminar.
+        confirmar.click(fn=None, cancels=[rodada]).then(
+            ao_reiniciar,
+            outputs=[confirmacao, recado, caixa, conversa, sessao, painel],
+            concurrency_limit=1,
+            concurrency_id=FILA_DO_AGENTE,
+            api_name="reiniciar",
         )
         # A lixeira da conversa limpa a tela e esquece a sessão; o cardápio continua no estado do plugin.
         conversa.clear(lambda: ("", bastidores.em_html([])), outputs=[sessao, painel], api_name="nova_conversa")
