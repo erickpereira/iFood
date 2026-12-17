@@ -189,7 +189,9 @@ def criar_servidor(dir_dados: Path | str) -> MCPServer:
         nome: Annotated[str, Field(description="Nome do prato.")],
         rendimento_porcoes: Annotated[int, Field(description="Quantas porções a receita rende.")],
         ingredientes: Annotated[list[Ingrediente], Field(description="Lista completa de ingredientes da receita.")],
-        fonte: Annotated[str, Field(description="Endereço da página de onde a receita veio.")] = "",
+        fonte: Annotated[
+            str, Field(description="Endereço da página de onde a receita veio. Vazio só quando a própria Dona Maria trouxe a receita.")
+        ] = "",
         equipamentos: Annotated[
             list[str] | None,
             Field(description="Utensílios e equipamentos que a receita exige: forno, liquidificador, air fryer. Lista vazia se nenhum."),

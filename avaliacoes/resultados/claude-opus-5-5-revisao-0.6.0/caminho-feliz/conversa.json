@@ -1,0 +1,74 @@
+[
+ [
+  "maria",
+  "Oi! Sou a Dona Maria. A planilha da minha despensa está em /tmp/avaliacao-caminho-feliz-tyav17rf/despensa_dona_maria.xlsx. Quero vender panqueca de carne gratinada. A minha receita rende 4 porções e leva 200 g de farinha de trigo, 500 ml de leite integral, 2 ovos, 300 g de carne moída, 100 g de mussarela e 1 caixinha de 200 g de creme de leite, que eu ainda não tenho. Bato a massa no liquidificador, frito as panquecas na frigideira, recheio, cubro com molho branco e levo ao forno para gratinar. Leva mais ou menos uma hora. Por quanto eu vendo cada porção?"
+ ],
+ [
+  "consultora",
+  "Oi, Dona Maria! Que bom começar com um prato que a senhora já domina. Já dei os primeiros passos:\n\n- Abri a sua planilha: são 37 ingredientes na despensa, e o orçamento de R$ 80,00 para compras está inteiro.\n- Da sua receita, a senhora já tem quase tudo: farinha de trigo, leite integral, ovos, carne moída (patinho) e mussarela. Só falta mesmo o creme de leite.\n\nSobre o preço: ainda não consigo te dar esse número, e não quero chutar. O preço sai do custo de cada porção, e essa conta quem faz é a ferramenta de cálculo. Antes ela precisa de três coisas:\n\n1. confirmar que a sua cozinha dá conta do prato (fogão, forno, tempo, gás, geladeira);\n2. o preço da caixinha de creme de leite, para registrar a compra;\n3. aceitar o prato no cardápio.\n\nAí ela calcula o custo da porção e me mostra preços que cobrem a taxa de 10% do aplicativo e ainda deixam lucro. A senhora escolhe qual quer.\n\nTambém tem uma coisa da planilha para resolvermos mais adiante: a \"Cobertura de chocolate\" aparece só como \"1 unidade\", sem o peso. Não atrapalha a panqueca, deixo para depois.\n\nVou te fazer uma pergunta de cada vez, para não embolar. A primeira é sobre a receita:\n\nQuando a senhora faz essa panqueca, quantas bocas do fogão ficam acesas ao mesmo tempo, no momento mais corrido? Por exemplo: uma frigideira com a panqueca, uma panela com a carne e outra com o molho branco."
+ ],
+ [
+  "maria",
+  "Na minha cozinha são duas bocas acesas ao mesmo tempo, no pior momento. Uma para a frigideira das panquecas e outra para a panela da carne. O molho branco eu faço antes, enquanto a carne cozinha, e deixo reservado. Meu fogão tem 4 bocas, então sobra folga."
+ ],
+ [
+  "consultora",
+  "Perfeito, Dona Maria, anotei tudo:\n\n- O seu fogão tem 4 bocas.\n- A panqueca usa 2 bocas ao mesmo tempo, no pior momento.\n\nEntão o fogão dá conta com folga, como a senhora disse.\n\nA receita também já está registrada, com as 4 porções e os ingredientes que a senhora passou.\n\nAgora o tempo. A senhora disse que a panqueca leva mais ou menos uma hora. Pensando na sua rotina de delivery, quanto tempo, no máximo, a senhora consegue dedicar a um preparo, do começo ao fim?"
+ ],
+ [
+  "maria",
+  "Consigo dedicar até 120 minutos a um preparo, sem problema. A panqueca leva uma hora, então fica bem folgado."
+ ],
+ [
+  "consultora",
+  "Ótimo, anotei os 120 minutos. A panqueca leva uns 60, então cabe com folga.\n\nTambém já registrei o que a senhora me contou no começo sobre como faz a receita, para não perguntar de novo:\n\n- Utensílios: liquidificador, frigideira e forno.\n- O que a senhora já sabe fazer: a massa da panqueca na frigideira, o molho branco e o gratinado no forno.\n\nSe eu tiver entendido algo errado, é só me corrigir.\n\nFaltam só três perguntas sobre a cozinha, e vou uma de cada vez. A próxima é sobre o gás, porque a receita leva uma hora entre fogão e forno:\n\nA senhora cozinha com botijão ou com gás encanado? E dá para contar com ele em preparos mais longos, sem medo de acabar no meio?"
+ ],
+ [
+  "maria",
+  "Uso botijão de gás. Nunca faltou no meio de um preparo, então pode contar com ele sem medo."
+ ],
+ [
+  "consultora",
+  "Anotado: botijão, e nunca faltou no meio de um preparo. Faltam só duas perguntas.\n\nA próxima é sobre a energia, porque a massa vai no liquidificador e, se o seu forno for elétrico, ele também depende dela:\n\nA energia na sua casa é estável? Tem alguma coisa que limite o uso do forno ou de outros aparelhos, como queda de luz frequente ou disjuntor que desarma?"
+ ],
+ [
+  "maria",
+  "Sim, a energia aqui é estável. Não tem queda de luz frequente e o disjuntor nunca desarma com o forno ligado."
+ ],
+ [
+  "consultora",
+  "Anotado: energia estável, e o forno funciona sem desarmar nada.\n\nFalta uma última pergunta sobre a cozinha. É sobre a geladeira, porque carne moída, mussarela, leite e creme de leite precisam ficar refrigerados, e as panquecas prontas também, se a senhora fizer antes de vender:\n\nTem espaço na sua geladeira para guardar esses ingredientes e as panquecas prontas?"
+ ],
+ [
+  "maria",
+  "Tem sim, a geladeira tem espaço sobrando."
+ ],
+ [
+  "consultora",
+  "Pronto, Dona Maria, a parte da cozinha está toda confirmada. Recapitulando o que a senhora me contou:\n\n- Fogão de 4 bocas, e a receita usa 2 ao mesmo tempo.\n- Até 120 minutos por preparo, e a panqueca leva uns 60.\n- Liquidificador, frigideira e forno.\n- Massa, molho branco e gratinado a senhora já faz.\n- Gás de botijão que nunca faltou, energia estável e geladeira com espaço sobrando.\n\nComo foi a senhora que escolheu vender esse prato, também anotei que quer fazê-lo.\n\nAgora já dá para falar de compra. Da receita, só falta o creme de leite. O resto a senhora já tem em casa.\n\nA minha pergunta: quanto custa a caixinha de 200 g de creme de leite no lugar onde a senhora costuma comprar?\n\nPreciso do preço que a senhora paga, porque ele sai do seu orçamento de R$ 80,00 e entra no custo da panqueca. Se não lembrar direitinho, pode conferir e me dizer depois."
+ ],
+ [
+  "maria",
+  "Essa eu sei de cabeça: a caixinha de 200 g de creme de leite custa R$ 3,50."
+ ],
+ [
+  "consultora",
+  "Agora sim, Dona Maria, chegamos ao preço. Vou por partes.\n\n1) A compra\n\nRegistrei a caixinha de creme de leite por R$ 3,50. Do seu orçamento de R$ 80,00 sobraram R$ 76,50.\n\nComo a senhora disse lá no começo que quer vender essa panqueca, ela já entrou no cardápio. Os ingredientes dela ficaram separados no estoque.\n\n2) Quanto custa fazer a receita (4 porções)\n\n  Carne moída (patinho):  300 g × R$ 28,00/kg = R$ 8,40\n  Queijo mussarela:       100 g × R$ 40,00/kg = R$ 4,00\n  Creme de leite:         200 g × R$ 17,50/kg = R$ 3,50\n  Leite integral:         500 ml × R$ 5,00/L  = R$ 2,50\n  Ovos:                   2 un × R$ 0,80/un   = R$ 1,60\n  Farinha de trigo:       200 g × R$ 5,15/kg  = R$ 1,03\n\n  Total da receita: R$ 21,03\n  Por porção: R$ 21,03 ÷ 4 porções = R$ 5,26\n\nEsse valor de R$ 5,26 é o que chamamos de CMV: quanto a senhora gasta de ingrediente em cada porção.\n\nAntes de seguir, uma conferência importante: a lista tem só os ingredientes que a senhora me passou. Se o molho branco leva manteiga, ou se a carne leva cebola, alho, sal ou tempero, me avise. Eles também entram no custo, e eu refaço a conta.\n\n3) Como funciona a taxa do aplicativo\n\nDe cada R$ 10,00 que o cliente paga, R$ 1,00 fica com o aplicativo e R$ 9,00 vão para a senhora. Do que a senhora recebe, ainda sai o custo dos ingredientes. O que sobra é o seu lucro.\n\nPreço mínimo: R$ 5,26 ÷ 0,90 = R$ 5,85.\nAbaixo disso, cada porção vendida dá prejuízo. A divisão exata dá R$ 5,8444, e por isso o mínimo fica no centavo de cima: com R$ 5,84, o que a senhora recebe já não cobre os ingredientes.\n\n4) Três opções de preço por porção\n\nMargem é a parte do preço que sobra para a senhora depois da taxa e dos ingredientes. É o que diferencia uma opção da outra.\n\nOpção A, preço competitivo: R$ 9,00\n  Taxa do aplicativo: R$ 9,00 × 10% = R$ 0,90\n  A senhora recebe: R$ 9,00 − R$ 0,90 = R$ 8,10\n  Lucro por porção: R$ 8,10 − R$ 5,26 = R$ 2,84\n  Margem: R$ 2,84 ÷ R$ 9,00 = 31,6%. De cada R$ 10,00 pagos, R$ 3,16 são lucro.\n\nOpção B, preço equilibrado: R$ 12,00\n  Taxa do aplicativo: R$ 12,00 × 10% = R$ 1,20\n  A senhora recebe: R$ 12,00 − R$ 1,20 = R$ 10,80\n  Lucro por porção: R$ 10,80 − R$ 5,26 = R$ 5,54\n  Margem: R$ 5,54 ÷ R$ 12,00 = 46,2%. De cada R$ 10,00 pagos, R$ 4,62 são lucro.\n\nOpção C, preço confortável: R$ 18,00\n  Taxa do aplicativo: R$ 18,00 × 10% = R$ 1,80\n  A senhora recebe: R$ 18,00 − R$ 1,80 = R$ 16,20\n  Lucro por porção: R$ 16,20 − R$ 5,26 = R$ 10,94\n  Margem: R$ 10,94 ÷ R$ 18,00 = 60,8%. De cada R$ 10,00 pagos, R$ 6,08 são lucro.\n\nUm cuidado: esse lucro só desconta os ingredientes e a taxa do aplicativo. A embalagem, o gás e o seu tempo de trabalho ainda saem desse valor. Por isso, uma margem baixa demais pode sumir rápido.\n\nA escolha é sua, Dona Maria. Qual desses preços a senhora quer cobrar por porção? Se tiver outro valor em mente, me diga que eu confiro a conta dele também."
+ ],
+ [
+  "maria",
+  "Escolho o preço do meio, a opção B: R$ 12,00 por porção.\n\nMas antes de registrar, tenho uma dúvida sobre a receita. Na minha panqueca não tem manteiga, cebola, alho nem sal a mais. O molho branco é só leite, farinha e um pouquinho de sal, e a carne vai só com o sal que já vem no tempero. Então pode seguir a conta como está."
+ ],
+ [
+  "consultora",
+  "Pronto, Dona Maria: a panqueca de carne gratinada está no cardápio a R$ 12,00 por porção. Segui a conta como a senhora pediu.\n\nA conta de cada porção vendida:\n  Preço no aplicativo: R$ 12,00\n  Taxa do aplicativo: R$ 12,00 × 10% = R$ 1,20\n  A senhora recebe: R$ 12,00 − R$ 1,20 = R$ 10,80\n  Ingredientes: R$ 5,26\n  Lucro por porção: R$ 10,80 − R$ 5,26 = R$ 5,54\n  Margem: R$ 5,54 ÷ R$ 12,00 = 46,2%. De cada R$ 10,00 pagos, R$ 4,62 são lucro.\n\nPor receita inteira: R$ 5,54 × 4 porções = R$ 22,16 de lucro.\n\nLembrando que esse lucro ainda não desconta a embalagem, o gás e o seu tempo.\n\nUm detalhe sobre o que a senhora contou. A conta usa exatamente os 500 ml de leite e os 200 g de farinha da lista. Se o leite e a farinha do molho branco já estão dentro dessas quantidades, está tudo certo. Se forem um pouco a mais, ou se o \"tempero\" da carne for o caldo de carne da sua despensa, me fale quanto vai, que eu refaço a conta. O sal é tão pouco que quase não muda o custo, mas também dá para incluir se a senhora quiser.\n\nComo ficou o cardápio de lançamento:\n  - Panqueca de carne gratinada: R$ 12,00 a porção, R$ 5,54 de lucro por porção\n  - Compras: 1 caixinha de creme de leite, R$ 3,50\n  - Ainda tem R$ 76,50 do orçamento para outros pratos\n\nO cardápio já pode ser lançado com esse prato. A senhora quer montar mais um? Posso procurar receitas que aproveitem o que tem na sua despensa, ou a senhora pode me passar outra receita sua."
+ ],
+ [
+  "maria",
+  "Que bom, obrigada! Fico feliz que a panqueca já está no cardápio a R$ 12,00.\n\nSó uma coisa: o caldo de carne não entra na minha receita, e o sal da carne é só o que já vem no tempero. Pode seguir a conta como está.\n\nMuito obrigada, Dona Maria."
+ ],
+ [
+  "consultora",
+  "Combinado, Dona Maria. O caldo de carne não entra e a conta fica como está. Não mudei nada:\n\n- Panqueca de carne gratinada: R$ 12,00 a porção\n- Custo de ingredientes por porção: R$ 5,26\n- Lucro por porção: R$ 5,54\n- Ainda tem R$ 76,50 do orçamento para outros pratos\n\nTudo fica guardado. Quando a senhora quiser colocar mais pratos no cardápio, é só me chamar que a gente continua de onde parou.\n\nMuito sucesso com o Sabor da Maria, e boas vendas!"
+ ]
+]

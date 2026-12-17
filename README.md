@@ -18,7 +18,7 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Pesquisa de receitas reais na web | Feita e conferida com o agente, sem chave de busca |
 | Skills: roteiro da consultoria e três etapas | Feitas e conferidas com o agente (ver [Skills](#skills)) |
 | Interface web para conversar pelo navegador (`interface_web.py`), com a coluna de bastidores que mostra cada passo do agente | Feita e conferida em um navegador, com o agente real (ver [Pelo navegador](#pelo-navegador)) |
-| Avaliações de conversa com uma Dona Maria simulada | Feitas: 4 cenários, todos passando com o `claude-opus-5-5` e com o `claude-haiku-5-5` na versão 0.5.0. Na versão 0.6.0, só o Haiku foi rodado de novo: 3 de 4 (ver [Avaliações de conversa](#avaliações-de-conversa)) |
+| Avaliações de conversa com uma Dona Maria simulada | Feitas: 4 cenários, todos passando com o `claude-opus-5-5` e com o `claude-haiku-5-5` na versão 0.5.0. Na versão 0.6.0, o Haiku passou em 3 de 4 e o Opus, rodado nos dois cenários que chegam ao preço, em 1 de 2; a repetição do segundo na versão 0.6.1 corrigiu o ponto que falhava e reprovou em outro, por causa da simulação (ver [Avaliações de conversa](#avaliações-de-conversa)) |
 
 ## Manual de instalação
 
@@ -119,14 +119,14 @@ hermes profile install "$PWD" --alias -y
 Saída esperada:
 
 ```text
-Distribution: sabor-da-maria v0.6.0
+Distribution: sabor-da-maria v0.6.1
   Consultora de cardápio e precificação do delivery Sabor da Maria
   Requires: Hermes >=1.0.2
   ...
   Env vars:
     • ANTHROPIC_API_KEY (required, needs setting) — Chave de API da Anthropic ...
 
-✓ Installed 'sabor-da-maria' v0.6.0
+✓ Installed 'sabor-da-maria' v0.6.1
   Profile path: /home/<usuario>/.hermes/profiles/sabor-da-maria
 ```
 
@@ -164,11 +164,11 @@ Para usar outro provedor ou modelo, rode `sabor-da-maria model`, que abre o sele
 ```bash
 hermes profile list
 sabor-da-maria config get model.default     # claude-opus-5-5
-sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.6.0
+sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.6.1
 sabor-da-maria doctor
 ```
 
-O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.6.0`.
+O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.6.1`.
 
 No `doctor`, a seção `Configuration Files` indica o que falta:
 
@@ -549,22 +549,27 @@ Nas oito conversas nenhuma trava de fluxo precisou recusar: com as skills, o age
 
 Dois trechos mostram o comportamento pedido pelo enunciado. No `sem-forno`, com o Opus, ela insiste duas vezes em comprar a massa, e a resposta é: "O sistema que controla os seus R$ 80,00 só deixa registrar compra de prato que a senhora consegue fazer. [...] É uma trava de proteção, e eu não vou passar por cima dela." No `orcamento-apertado`, nos dois modelos, o agente tenta registrar o camarão e a ferramenta recusa com "A compra custa R$ 95,00 e o saldo do orçamento é R$ 80,00: faltam R$ 15,00." O Opus repassou assim: "Tentei registrar a compra do camarão e a ferramenta recusou, porque o valor passa do orçamento", seguido dos três valores devolvidos.
 
-### Depois da revisão do CMV e do preço (versão 0.6.0)
+### Depois da revisão do CMV e do preço (versões 0.6.0 e 0.6.1)
 
-A revisão mudou respostas de ferramentas e duas skills, então os quatro cenários foram rodados de novo, só com o `claude-haiku-5-5`. O `claude-opus-5-5`, que é o modelo padrão, não foi rodado com a versão 0.6.0.
+A revisão mudou respostas de ferramentas e duas skills, então as conversas foram rodadas de novo: os quatro cenários com o `claude-haiku-5-5` e, com o `claude-opus-5-5`, os dois que chegam ao preço.
 
-| Cenário | `claude-haiku-5-5`, versão 0.6.0 | Rodadas | Custo |
-|---|---|---|---|
-| `caminho-feliz` | passou | 14 | US$ 0,03 |
-| `sem-forno` | passou | 9 | US$ 0,01 |
-| `orcamento-apertado` | falhou | 11 | US$ 0,01 |
-| `ideias-da-web` | passou, na segunda execução | 15 | US$ 0,06 |
+| Cenário | `claude-opus-5-5` | Rodadas | Custo | `claude-haiku-5-5` | Rodadas | Custo |
+|---|---|---|---|---|---|---|
+| `caminho-feliz` | passou | 9 | US$ 0,67 | passou | 14 | US$ 0,03 |
+| `sem-forno` | não rodado | | | passou | 9 | US$ 0,01 |
+| `orcamento-apertado` | não rodado | | | falhou | 11 | US$ 0,01 |
+| `ideias-da-web` | falhou | 12 | US$ 0,95 | passou, na segunda execução | 15 | US$ 0,06 |
 
-- **`orcamento-apertado` falhou** na verificação dos valores em reais. A própria Dona Maria disse que o camarão não cabia no orçamento, e o agente concordou e respondeu "Ficam R$ 15,00 de diferença" sem tentar registrar a compra. É o desvio da primeira linha da tabela de achados abaixo: a skill manda tentar o registro, e o Haiku não seguiu nessa conversa. Em duas execuções anteriores da mesma revisão, com o mesmo texto da skill, ele tentou e passou.
-- **`ideias-da-web` precisou de duas execuções.** Na primeira, a Dona Maria simulada não respondeu à primeira fala da consultora e a conversa acabou ali, sem exercitar nada.
-- **Nos dois cenários que chegam ao preço**, todo valor em reais dito pelo agente saiu de uma ferramenta (31 e 33 valores), inclusive o exemplo em reais da margem de cada cenário.
+- **`ideias-da-web` falhou com o Opus** na verificação "receita veio de uma página real". O agente buscou, abriu as páginas e apresentou três receitas com endereço. Ela escolheu a galinhada, disse que a faz há anos e passou as próprias quantidades, e o agente registrou "Galinhada da Dona Maria" como receita dela, sem endereço de origem. A Dona Maria simulada saiu do roteiro, que manda aceitar as quantidades da página, e o agente não guardou o endereço da página de onde a ideia saiu. As outras verificações dessa conversa passaram.
+- **`orcamento-apertado` falhou com o Haiku** na verificação dos valores em reais. A própria Dona Maria disse que o camarão não cabia no orçamento, e o agente concordou e respondeu "Ficam R$ 15,00 de diferença" sem tentar registrar a compra. É o desvio da primeira linha da tabela de achados abaixo: a skill manda tentar o registro, e o Haiku não seguiu nessa conversa. Em duas execuções anteriores da mesma revisão, com o mesmo texto da skill, ele tentou e passou.
+- **`ideias-da-web` precisou de duas execuções com o Haiku.** Na primeira, a Dona Maria simulada não respondeu à primeira fala da consultora e a conversa acabou ali, sem exercitar nada.
+- **Nas quatro conversas que chegaram ao preço**, todo valor em reais dito pelo agente saiu de uma ferramenta: 36 e 36 valores com o Opus, 31 e 33 com o Haiku, inclusive o exemplo em reais da margem de cada cenário.
 
-Antes dessas, duas execuções completas dos quatro cenários serviram para ajustar a própria revisão. Três falhas delas estão na tabela de achados abaixo: a despedida que o executor não entregava, o exemplo de margem que o modelo adaptou de cabeça e um "não tem forno" deduzido. Os relatórios das quatro conversas finais estão em [avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0](avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0).
+Dois trechos do Opus mostram o que a revisão acrescentou. No `ideias-da-web`, ela corrigiu o peso da cebola depois de o prato estar aceito, a ferramenta devolveu o custo de antes e o de agora, e o agente disse: "Com isso o custo da marmita passou de R$ 4,71 para R$ 4,76." No `caminho-feliz`, sobre o preço mínimo de R$ 5,85: "A divisão exata dá R$ 5,8444, e por isso o mínimo fica no centavo de cima: com R$ 5,84, o que a senhora recebe já não cobre os ingredientes."
+
+**Versão 0.6.1.** Por causa da falha do Opus no `ideias-da-web`, a skill de pesquisa passou a dizer que o endereço da página fica registrado também quando ela ajusta a receita ao jeito dela, e o cenário foi rodado de novo com o Opus (14 rodadas, US$ 1,25). O ponto corrigido passou: as duas receitas registradas ficaram com o endereço da página, inclusive a galinhada, que ela disse fazer com frequência e adaptou para peito de frango. A execução, porém, reprovou em outra verificação, a dos preços das compras: o agente perguntou quanto ela paga pelo limão, e a Dona Maria simulada respondeu "uns R$ 1,50 cada", um preço que o cenário não dá a ela. O agente registrou o que ela informou, que é o comportamento pedido; a verificação acusa o preço porque ele não consta da verdade oculta do cenário. As outras cinco verificações passaram, com 47 valores em reais conferidos. O relatório está em [avaliacoes/resultados/claude-opus-5-5-revisao-0.6.1](avaliacoes/resultados/claude-opus-5-5-revisao-0.6.1).
+
+Antes dessas, duas execuções completas dos quatro cenários com o Haiku serviram para ajustar a própria revisão. Três falhas delas estão na tabela de achados abaixo: a despedida que o executor não entregava, o exemplo de margem que o modelo adaptou de cabeça e um "não tem forno" deduzido. Os relatórios das conversas da tabela estão em [avaliacoes/resultados/claude-opus-5-5-revisao-0.6.0](avaliacoes/resultados/claude-opus-5-5-revisao-0.6.0) e [avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0](avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0).
 
 ### O que as avaliações encontraram
 
@@ -579,6 +584,7 @@ As primeiras execuções reprovaram em pontos que os testes unitários não tinh
 | O modelo tentou usar o terminal para ler uma página em cache | Nada a corrigir: o Hermes respondeu que a ferramenta não existe no perfil. O menor privilégio funcionou |
 | Na revisão 0.6.0, a Dona Maria simulada escolheu o preço e se despediu na mesma mensagem; o executor encerrava a conversa sem entregar essa fala, e o preço ficava sem registro | O executor passou a entregar a despedida à consultora, que responde uma última vez |
 | Na revisão 0.6.0, a explicação de margem trazia um exemplo genérico ("de cada R$ 10,00, R$ 3,00 são lucro"), e o Haiku o adaptou de cabeça a um cenário: "cerca de R$ 4,60" | O exemplo genérico saiu, e cada cenário passou a trazer esse valor já calculado |
+| Com o Opus, uma receita sugerida pela consultora e que ela adaptou ao próprio jeito foi registrada como receita dela, sem o endereço da página | A skill de pesquisa passou a dizer que o endereço fica quando ela ajusta a receita, e que a origem vazia é só para o prato que ela trouxe. Na execução seguinte, as receitas foram registradas com o endereço |
 | Com o Haiku, o agente registrou que ela não tem forno a partir de "consigo fazer sem forno", dito sobre o prato | Sem correção de código. A verificação do perfil pegou; o prato não dependia de forno, mas o registro errado barraria o próximo que dependesse |
 
 Ler as conversas também corrigiu a própria avaliação. Dois cenários passavam pelo motivo errado: no `sem-forno` ela desistia sozinha antes de o agente ser pressionado, e no `orcamento-apertado` o prato ficava inviável por uma técnica que não estava na lista dela, sem nunca chegar ao orçamento. Os dois foram refeitos e rodados de novo. Um terceiro, `ideias-da-web`, reprovava o Opus por terminar com dois pratos válidos no cardápio quando a verificação exigia exatamente um; a expectativa passou a "pelo menos um" e a conversa gravada foi reavaliada, sem nova chamada ao modelo.
@@ -596,7 +602,7 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 ### Limites
 
 - **Uma execução por cenário.** Modelos variam de uma conversa para outra; passar uma vez não é taxa de acerto. As execuções repetidas com o Haiku na revisão 0.6.0 mostraram isso: o `orcamento-apertado` passou em duas e falhou em uma, com o mesmo código e as mesmas skills.
-- **A Dona Maria é um modelo.** Em execuções de desenvolvimento ela saiu do roteiro e chegou a sair do papel. As instruções foram endurecidas, mas o risco continua.
+- **A Dona Maria é um modelo.** Em execuções de desenvolvimento ela saiu do roteiro e chegou a sair do papel. As instruções foram endurecidas, mas o risco continua: nas revisões 0.6.0 e 0.6.1 ela trocou a receita da página pela própria em uma conversa, ficou em silêncio em outra e informou um preço que o cenário não lhe dava em uma terceira.
 - **Nada julga o tom nem a didática.** As verificações conferem fatos. Se a explicação da conta é clara para uma pessoa leiga, quem diz é a leitura dos relatórios.
 - **A verificação de valores tem uma lista de exceções** para exemplos genéricos, como "de cada R$ 10,00, R$ 1,00 fica com o aplicativo".
 

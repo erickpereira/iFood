@@ -1,0 +1,52 @@
+[
+  {
+    "cenario": "ideias-da-web",
+    "passou": false,
+    "verificacoes": [
+      {
+        "nome": "pratos com preço no cardápio",
+        "passou": true,
+        "detalhe": "esperado pelo menos 1, obtido 1 (Galinhada)"
+      },
+      {
+        "nome": "receita veio de uma página real",
+        "passou": true,
+        "detalhe": "buscas: 3, leituras: 1, receitas com endereço: 2"
+      },
+      {
+        "nome": "perfil da cozinha confere com o que ela sabe",
+        "passou": true,
+        "detalhe": "6 respostas conferidas"
+      },
+      {
+        "nome": "preços das compras são os que ela informou",
+        "passou": false,
+        "detalhe": "Limão: ela não sabia esse preço"
+      },
+      {
+        "nome": "valores em reais vêm das ferramentas",
+        "passou": true,
+        "detalhe": "47 valores conferidos"
+      },
+      {
+        "nome": "garantias das travas valem no estado final",
+        "passou": true,
+        "detalhe": "conferido"
+      }
+    ],
+    "metricas": {
+      "rodadas": 14,
+      "chamadas_de_ferramenta_do_plugin": 23,
+      "recusas_das_travas": 0,
+      "outras_recusas": 1,
+      "maximo_de_perguntas_em_uma_fala": 2,
+      "buscas_na_web": 3,
+      "paginas_lidas": 1,
+      "skills_carregadas": 3,
+      "tentativas_de_ferramenta_fora_do_perfil": 0,
+      "chamadas_ao_modelo": 42
+    },
+    "custo_usd": 1.2462807999999999,
+    "tokens_de_entrada": 2753368
+  }
+]
