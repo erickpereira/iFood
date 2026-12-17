@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cozinha",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Ferramentas e procedimentos da consultora Sabor da Maria: despensa, viabilidade, compras, CMV e preço."
 }

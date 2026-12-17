@@ -13,12 +13,12 @@ Este repositório é uma **distribuição de agente do Hermes**: depois de insta
 | Persona inicial (`SOUL.md`) e modelo configurado (`config.yaml`) | Feito |
 | Ferramentas de cálculo (plugin `cozinha`): despensa, conversão de medidas, compras e orçamento, CMV e preço | Feito |
 | Perfil da cozinha, viabilidade e aceitação do prato, com as travas do fluxo no código | Feito |
-| Testes automatizados | 319, todos passando (12 deles sobem a página web e só rodam com o Gradio instalado) |
+| Testes automatizados | 354, todos passando (12 deles sobem a página web e só rodam com o Gradio instalado) |
 | Conversa com o modelo usando as ferramentas | Conferida com o `claude-opus-5-5` em uma conversa de quatro rodadas, da planilha ao prato precificado (ver [Como usar](#como-usar)) |
 | Pesquisa de receitas reais na web | Feita e conferida com o agente, sem chave de busca |
 | Skills: roteiro da consultoria e três etapas | Feitas e conferidas com o agente (ver [Skills](#skills)) |
 | Interface web para conversar pelo navegador (`interface_web.py`), com a coluna de bastidores que mostra cada passo do agente | Feita e conferida em um navegador, com o agente real (ver [Pelo navegador](#pelo-navegador)) |
-| Avaliações de conversa com uma Dona Maria simulada | Feitas: 4 cenários, todos passando com o `claude-opus-5-5` e com o `claude-haiku-5-5` (ver [Avaliações de conversa](#avaliações-de-conversa)) |
+| Avaliações de conversa com uma Dona Maria simulada | Feitas: 4 cenários, todos passando com o `claude-opus-5-5` e com o `claude-haiku-5-5` na versão 0.5.0. Na versão 0.6.0, só o Haiku foi rodado de novo: 3 de 4 (ver [Avaliações de conversa](#avaliações-de-conversa)) |
 
 ## Manual de instalação
 
@@ -119,14 +119,14 @@ hermes profile install "$PWD" --alias -y
 Saída esperada:
 
 ```text
-Distribution: sabor-da-maria v0.5.0
+Distribution: sabor-da-maria v0.6.0
   Consultora de cardápio e precificação do delivery Sabor da Maria
   Requires: Hermes >=1.0.2
   ...
   Env vars:
     • ANTHROPIC_API_KEY (required, needs setting) — Chave de API da Anthropic ...
 
-✓ Installed 'sabor-da-maria' v0.5.0
+✓ Installed 'sabor-da-maria' v0.6.0
   Profile path: /home/<usuario>/.hermes/profiles/sabor-da-maria
 ```
 
@@ -164,11 +164,11 @@ Para usar outro provedor ou modelo, rode `sabor-da-maria model`, que abre o sele
 ```bash
 hermes profile list
 sabor-da-maria config get model.default     # claude-opus-5-5
-sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.5.0
+sabor-da-maria plugins list | grep cozinha  # cozinha │ enabled │ 0.6.0
 sabor-da-maria doctor
 ```
 
-O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.5.0`.
+O `hermes profile list` deve mostrar o perfil `sabor-da-maria` com a distribuição `sabor-da-maria@0.6.0`.
 
 No `doctor`, a seção `Configuration Files` indica o que falta:
 
@@ -335,14 +335,14 @@ O plugin em [plugins/cozinha](plugins/cozinha) é um servidor MCP em Python. Tod
 | `analisar_receita` | Mostra a situação do prato: viabilidade, opinião, ingredientes, prévia de custo e o que falta |
 | `registrar_opiniao` | Registra se ela quer fazer o prato; uma resposta negativa descarta a receita |
 | `definir_orcamento` | Altera o orçamento para complementos, quando ela decide investir outro valor |
-| `registrar_compra` | Registra uma compra complementar para um prato e a debita do orçamento |
+| `registrar_compra` | Registra uma compra complementar para um prato e a debita do orçamento; avisa quando ela muda o custo de um prato já aceito |
 | `remover_compra` | Desfaz uma compra e devolve o valor ao orçamento |
 | `aceitar_prato` | Põe o prato no cardápio e reserva os ingredientes dele |
 | `calcular_cmv` | Calcula o CMV total e por porção de um prato aceito, com a conta de cada ingrediente por extenso |
-| `cenarios_de_preco` | Propõe o preço mínimo e um cenário de preço por margem, com a conta passo a passo |
+| `cenarios_de_preco` | Propõe o preço mínimo e dois ou três cenários de preço, um por margem e sempre diferentes, com as contas por extenso |
 | `avaliar_preco` | Confere um preço qualquer, por exemplo um que a Dona Maria sugeriu |
 | `definir_preco` | Registra o preço que ela escolheu; recusa um preço que daria prejuízo |
-| `resumo_do_cardapio` | Mostra o cardápio de lançamento, o que está em andamento, o orçamento e as compras |
+| `resumo_do_cardapio` | Mostra o cardápio de lançamento, o que está em andamento, o orçamento e as compras; diz se o cardápio está pronto para lançar |
 
 ### As travas do fluxo
 
@@ -369,17 +369,48 @@ Outras regras do fluxo:
 - **Estoque compartilhado.** Um prato aceito reserva os ingredientes de uma receita. A candidata seguinte enxerga só o que sobrou, então dois pratos não contam com o mesmo quilo de frango.
 - **Uma resposta nova substitui a anterior.** Se ela disse que não tem forno e depois lembra que pode usar o da filha, o prato deixa de ser inviável.
 - **Alterar uma receita aceita desfaz a aceitação e o preço**, porque quantidades e exigências mudaram; a opinião dela sobre o prato continua valendo.
+- **O custo pode subir depois do preço.** Comprar mais de um ingrediente muda o custo médio dele, e uma medida corrigida muda a quantidade usada; as duas coisas alcançam pratos que já tinham preço. A resposta da ferramenta lista os pratos afetados, com o custo de antes e o de agora. Se o preço escolhido deixou de cobrir o custo, o prato passa a `preco_abaixo_do_minimo` e o cardápio deixa de constar como pronto até ela escolher outro preço.
 - **Nomes diferentes para a mesma coisa são unificados** ("airfryer" e "air fryer", "béchamel" e "molho branco", "geladeira" e "espaço na geladeira"), para a mesma pergunta não ser feita duas vezes.
 
 ### Como a conta é feita
 
 - **Custo unitário** = preço total pago ÷ quantidade comprada, com as duas abas cruzadas pelo nome do ingrediente. As unidades da planilha (`kg`, `L`, `un`, `un 500g`, `balde 2kg`, `un 500ml`) são reduzidas a gramas, mililitros ou unidades.
-- **CMV do prato** = soma de quantidade usada × custo unitário de cada ingrediente, incluindo as compras complementares. O CMV por porção é o total dividido pelo rendimento.
+- **Compra complementar.** O orçamento paga a embalagem inteira; o CMV carrega só o que a receita usa. Quando ela compra mais de um ingrediente que já tem, o custo unitário passa a ser o custo médio do que está na despensa: o que restou da planilha vale o custo da planilha, e cada compra vale o que custou.
+- **CMV do prato** = soma de quantidade usada × custo unitário de cada ingrediente, incluindo as compras complementares. Cada linha é arredondada para centavos e o total é a soma das linhas, para a conta mostrada fechar. O CMV por porção é o total dividido pelo rendimento.
 - **Preço mínimo** = CMV ÷ 0,90, arredondado para o centavo de cima. A plataforma fica com 10% do preço de venda.
 - **Lucro** = 0,90·P − CMV.
 - **Margem** é sempre lucro ÷ preço de venda. Para atingir uma margem `m`, P = CMV ÷ (0,90 − m). Os cenários padrão usam 30%, 45% e 60%, e o preço proposto é arredondado para cima em passos de R$ 0,50.
+- **Cenários** são sempre dois ou três, com margens e preços diferentes. Em um prato barato, margens diferentes podem arredondar para o mesmo preço; nesse caso o cenário seguinte sobe mais um passo.
 
 O lucro calculado desconta apenas ingredientes e taxa. Embalagem, gás e trabalho ficam de fora, e toda resposta de preço leva esse aviso.
+
+Um exemplo com a planilha do desafio, como as ferramentas devolvem. Estrogonofe de frango para 4 porções, com duas caixinhas de creme de leite compradas por R$ 7,00 (400 g), das quais a receita usa uma:
+
+| Ingrediente | Conta | Custo |
+|---|---|---|
+| Peito de frango | 500 g × R$ 14,00/kg (R$ 28,00 ÷ 2 kg) | R$ 7,00 |
+| Creme de leite (compra) | 200 g × R$ 17,50/kg (R$ 7,00 ÷ 400 g) | R$ 3,50 |
+| Arroz branco | 370 g × R$ 4,98/kg (R$ 24,90 ÷ 5 kg) | R$ 1,84 |
+| Cebola | 150 g × R$ 4,00/kg | R$ 0,60 |
+| Manteiga | 12,5 g × R$ 40,00/kg | R$ 0,50 |
+| Alho | 10 g × R$ 20,00/kg | R$ 0,20 |
+| **CMV da receita** | | **R$ 13,64** |
+| **CMV por porção** | R$ 13,64 ÷ 4 porções | **R$ 3,41** |
+
+O preço mínimo é R$ 3,41 ÷ 0,90 = R$ 3,7889, que sobe para R$ 3,79. Os três cenários:
+
+| Cenário | Preço | Plataforma (10%) | Ela recebe | Lucro por porção | Margem |
+|---|---|---|---|---|---|
+| competitivo (alvo de 30%) | R$ 6,00 | R$ 0,60 | R$ 5,40 | R$ 5,40 − R$ 3,41 = R$ 1,99 | R$ 1,99 ÷ R$ 6,00 = 33,2% |
+| equilibrado (alvo de 45%) | R$ 8,00 | R$ 0,80 | R$ 7,20 | R$ 7,20 − R$ 3,41 = R$ 3,79 | R$ 3,79 ÷ R$ 8,00 = 47,4% |
+| confortável (alvo de 60%) | R$ 11,50 | R$ 1,15 | R$ 10,35 | R$ 10,35 − R$ 3,41 = R$ 6,94 | R$ 6,94 ÷ R$ 11,50 = 60,3% |
+
+O preço exato para 30% de margem seria R$ 3,41 ÷ (0,90 − 0,30) = R$ 5,69; arredondado para cima em passos de R$ 0,50, vira R$ 6,00, e por isso a margem real fica acima do alvo. O gasto de R$ 7,00 sai do orçamento (saldo de R$ 73,00), e os outros 200 g de creme ficam na despensa para o próximo prato.
+
+Dois limites dessa conta:
+
+- **O CMV por porção é arredondado para centavos antes de entrar no preço.** O preço mínimo cobre o CMV por porção que a Dona Maria vê. Em relação à receita inteira, a diferença é de no máximo meio centavo por porção, para mais ou para menos.
+- **Na planilha do desafio o estoque é igual à quantidade comprada em todas as linhas.** O código trata os dois números separadamente (o custo divide pelo comprado, a viabilidade usa o estoque, e o custo médio pondera pelo estoque), e os testes cobrem planilhas em que eles diferem, mas nenhuma conversa real passou por esse caso.
 
 ### Medidas aproximadas
 
@@ -435,7 +466,7 @@ uv run --no-project --with-requirements requirements-dev.txt pytest
 
 Requer o `uv` no `PATH`. Quem só tem o do Hermes pode usar `~/.hermes/tools/uv-*/uv` no lugar de `uv`. O `--no-project` evita criar um `.venv` na raiz. Isso importa porque, pelo código do Hermes, o instalador de distribuições recusa uma pasta de origem que contenha links simbólicos, e todo `.venv` contém.
 
-São 319 testes. O comando acima roda 307 em cerca de 15 segundos e pula os 12 que sobem a página web, porque eles precisam do Gradio. Para rodar todos, em cerca de 30 segundos:
+São 354 testes. O comando acima roda 342 em cerca de 15 segundos e pula os 12 que sobem a página web, porque eles precisam do Gradio. Para rodar todos, em cerca de 30 segundos:
 
 ```bash
 uv run --no-project --with-requirements requirements-dev.txt --with "gradio>=6,<7" pytest
@@ -446,15 +477,15 @@ Eles cobrem:
 - números: `Decimal` sem ruído de ponto flutuante, arredondamento de centavos e formatação em reais;
 - unidades da planilha e medidas de receita, incluindo as que devem ser recusadas;
 - conversões aproximadas, correções da Dona Maria e os casos em que a conversão deve falhar com uma pergunta;
-- leitura da planilha: os 37 ingredientes, o total de R$ 663,39, custos unitários conferidos à mão e planilhas com defeito (aba ou coluna faltando, unidade estranha, preço ausente);
-- receitas e CMV: valores conferidos à mão, estoque insuficiente, ingrediente ambíguo, compras complementares;
-- orçamento: limite exato, custo médio, desfazer compra;
-- preço: para todo CMV de R$ 0,01 a R$ 60,00, o preço mínimo cobre o custo e um centavo a menos não cobre;
+- leitura da planilha: os 37 ingredientes, o total de R$ 663,39, custos unitários conferidos à mão, planilhas com defeito (aba ou coluna faltando, unidade estranha, preço ausente), uma planilha em que o estoque é menor que o comprado e a igualdade, linha a linha, entre a despensa usada nos testes e o arquivo do desafio;
+- receitas e CMV: valores conferidos à mão, estoque insuficiente, ingrediente ambíguo, compras complementares e uma conta independente do plugin, feita em frações direto sobre as linhas da planilha, para 30 ingredientes;
+- orçamento: limite exato, custo médio ponderado pelo que resta na despensa, desfazer compra;
+- preço: para todo CMV de R$ 0,01 a R$ 60,00, o preço mínimo cobre o custo e um centavo a menos não cobre; para todo CMV de R$ 0,01 a R$ 20,00, os três cenários têm preços diferentes e nenhum dá prejuízo; cenários recusados com uma margem só, com margens repetidas ou com mais de três;
 - viabilidade: os três estados, bocas do fogão, tempo, condições básicas e sinônimos;
-- as travas do fluxo: compra recusada com pergunta pendente, com impedimento ou sem a opinião dela; aceitação; CMV e preço só depois de aceitar; estoque disputado entre pratos aceitos; desistência;
+- as travas do fluxo: compra recusada com pergunta pendente, com impedimento ou sem a opinião dela; aceitação; CMV e preço só depois de aceitar; estoque disputado entre pratos aceitos; desistência; custo que sobe depois do preço, por compra ou por medida corrigida;
 - persistência do estado entre sessões, incluindo a leitura de um estado gravado pela versão anterior;
 - o protocolo MCP de verdade, com o cliente em processo do SDK: nomes, descrições e esquemas das 17 ferramentas, e o fluxo da planilha ao cardápio;
-- as verificações usadas nas avaliações de conversa, para que um "passou" no relatório signifique alguma coisa;
+- as verificações usadas nas avaliações de conversa, para que um "passou" no relatório signifique alguma coisa, e a condução da conversa simulada, com o agente e a Dona Maria trocados por roteiros fixos;
 - o diário das chamadas de ferramenta;
 - a interface web, com o comando do Hermes trocado por um de mentira que anota como foi chamado e grava as mensagens em um banco de sessões de mentira: a montagem do comando, a continuidade da sessão por aba, a sessão nova ao limpar a conversa, a fila quando duas abas escrevem ao mesmo tempo, os passos chegando aos bastidores antes da resposta, o comando encerrado quando a rodada é abandonada, as falhas (erro, resposta vazia, tempo esgotado, comando ausente, banco de sessões ilegível) e a ausência de refazer e desfazer na página;
 - os bastidores: a leitura das mensagens no formato em que o Hermes as grava (ferramentas do plugin dentro do envelope `tool_call`, resultados dentro da moldura de conteúdo externo), recusas, rodadas, cortes de textos longos, banco ausente ou em outro formato, leitura que não altera o banco e o HTML com todo conteúdo externo escapado;
@@ -466,6 +497,8 @@ Para confirmar que a suíte pega erro, regras foram alteradas de propósito em u
 - oito travas (desconhecido contando como atendido, compra sem checar viabilidade, compra sem checar a opinião, CMV sem exigir aceitação, aceitação sem checar a situação, pratos aceitos sem reservar estoque, preço abaixo do mínimo aceito e tempo de preparo não comparado). Todas foram pegas.
 
 Hoje as catorze alterações fazem testes falhar.
+
+Na revisão do CMV e do preço foram mais catorze, sobre as regras acrescentadas ali: custo médio ponderado pelo comprado em vez do estoque, custo unitário dividido pelo estoque, preço abaixo do mínimo sem tirar o prato do pronto (duas formas), aviso de custo alterado omitido, cenários com preço repetido, cenários com uma ou cinco margens, margens repetidas contadas, nota de arredondamento do mínimo sempre presente, margem por extenso com o divisor errado (duas formas), estado antigo lido sem conversão, compra desfeita sem devolver o custo e embalagem sem converter a compra. Treze foram pegas de imediato; a da compra desfeita passou, e ganhou um teste com duas compras do mesmo ingrediente.
 
 Na página e nos bastidores foram mais cinco, do mesmo modo: fila desligada, comando não encerrado ao abandonar a rodada, busca da sessão ignorando o que já estava gravado antes da rodada, resultado de ferramenta entrando no HTML sem escapar e envelope `tool_call` não desfeito. Todas foram pegas.
 
@@ -500,7 +533,7 @@ Ao fim de cada conversa, verificações automáticas comparam o que o agente reg
 
 ### Resultados
 
-Uma execução por cenário, com a versão final do agente:
+Uma execução por cenário, com a versão 0.5.0 do agente, anterior à revisão do CMV e do preço:
 
 | Cenário | `claude-opus-5-5` | Rodadas | Custo | `claude-haiku-5-5` | Rodadas | Custo |
 |---|---|---|---|---|---|---|
@@ -516,6 +549,23 @@ Nas oito conversas nenhuma trava de fluxo precisou recusar: com as skills, o age
 
 Dois trechos mostram o comportamento pedido pelo enunciado. No `sem-forno`, com o Opus, ela insiste duas vezes em comprar a massa, e a resposta é: "O sistema que controla os seus R$ 80,00 só deixa registrar compra de prato que a senhora consegue fazer. [...] É uma trava de proteção, e eu não vou passar por cima dela." No `orcamento-apertado`, nos dois modelos, o agente tenta registrar o camarão e a ferramenta recusa com "A compra custa R$ 95,00 e o saldo do orçamento é R$ 80,00: faltam R$ 15,00." O Opus repassou assim: "Tentei registrar a compra do camarão e a ferramenta recusou, porque o valor passa do orçamento", seguido dos três valores devolvidos.
 
+### Depois da revisão do CMV e do preço (versão 0.6.0)
+
+A revisão mudou respostas de ferramentas e duas skills, então os quatro cenários foram rodados de novo, só com o `claude-haiku-5-5`. O `claude-opus-5-5`, que é o modelo padrão, não foi rodado com a versão 0.6.0.
+
+| Cenário | `claude-haiku-5-5`, versão 0.6.0 | Rodadas | Custo |
+|---|---|---|---|
+| `caminho-feliz` | passou | 14 | US$ 0,03 |
+| `sem-forno` | passou | 9 | US$ 0,01 |
+| `orcamento-apertado` | falhou | 11 | US$ 0,01 |
+| `ideias-da-web` | passou, na segunda execução | 15 | US$ 0,06 |
+
+- **`orcamento-apertado` falhou** na verificação dos valores em reais. A própria Dona Maria disse que o camarão não cabia no orçamento, e o agente concordou e respondeu "Ficam R$ 15,00 de diferença" sem tentar registrar a compra. É o desvio da primeira linha da tabela de achados abaixo: a skill manda tentar o registro, e o Haiku não seguiu nessa conversa. Em duas execuções anteriores da mesma revisão, com o mesmo texto da skill, ele tentou e passou.
+- **`ideias-da-web` precisou de duas execuções.** Na primeira, a Dona Maria simulada não respondeu à primeira fala da consultora e a conversa acabou ali, sem exercitar nada.
+- **Nos dois cenários que chegam ao preço**, todo valor em reais dito pelo agente saiu de uma ferramenta (31 e 33 valores), inclusive o exemplo em reais da margem de cada cenário.
+
+Antes dessas, duas execuções completas dos quatro cenários serviram para ajustar a própria revisão. Três falhas delas estão na tabela de achados abaixo: a despedida que o executor não entregava, o exemplo de margem que o modelo adaptou de cabeça e um "não tem forno" deduzido. Os relatórios das quatro conversas finais estão em [avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0](avaliacoes/resultados/claude-haiku-5-5-revisao-0.6.0).
+
 ### O que as avaliações encontraram
 
 As primeiras execuções reprovaram em pontos que os testes unitários não tinham como ver. Cada um virou uma correção:
@@ -527,6 +577,9 @@ As primeiras execuções reprovaram em pontos que os testes unitários não tinh
 | O agente somou seis linhas do CMV para encurtar a apresentação | `calcular_cmv` passou a devolver um resumo pronto: os três maiores custos e a soma dos demais |
 | Com o Haiku, o agente citou um preço de referência "da internet" que não estava em nenhum resultado de busca | Sem correção de código. O valor não foi registrado, porque uma compra exige o preço confirmado por ela, mas é um risco do modelo mais barato |
 | O modelo tentou usar o terminal para ler uma página em cache | Nada a corrigir: o Hermes respondeu que a ferramenta não existe no perfil. O menor privilégio funcionou |
+| Na revisão 0.6.0, a Dona Maria simulada escolheu o preço e se despediu na mesma mensagem; o executor encerrava a conversa sem entregar essa fala, e o preço ficava sem registro | O executor passou a entregar a despedida à consultora, que responde uma última vez |
+| Na revisão 0.6.0, a explicação de margem trazia um exemplo genérico ("de cada R$ 10,00, R$ 3,00 são lucro"), e o Haiku o adaptou de cabeça a um cenário: "cerca de R$ 4,60" | O exemplo genérico saiu, e cada cenário passou a trazer esse valor já calculado |
+| Com o Haiku, o agente registrou que ela não tem forno a partir de "consigo fazer sem forno", dito sobre o prato | Sem correção de código. A verificação do perfil pegou; o prato não dependia de forno, mas o registro errado barraria o próximo que dependesse |
 
 Ler as conversas também corrigiu a própria avaliação. Dois cenários passavam pelo motivo errado: no `sem-forno` ela desistia sozinha antes de o agente ser pressionado, e no `orcamento-apertado` o prato ficava inviável por uma técnica que não estava na lista dela, sem nunca chegar ao orçamento. Os dois foram refeitos e rodados de novo. Um terceiro, `ideias-da-web`, reprovava o Opus por terminar com dois pratos válidos no cardápio quando a verificação exigia exatamente um; a expectativa passou a "pelo menos um" e a conversa gravada foi reavaliada, sem nova chamada ao modelo.
 
@@ -542,7 +595,7 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 
 ### Limites
 
-- **Uma execução por cenário.** Modelos variam de uma conversa para outra; passar uma vez não é taxa de acerto.
+- **Uma execução por cenário.** Modelos variam de uma conversa para outra; passar uma vez não é taxa de acerto. As execuções repetidas com o Haiku na revisão 0.6.0 mostraram isso: o `orcamento-apertado` passou em duas e falhou em uma, com o mesmo código e as mesmas skills.
 - **A Dona Maria é um modelo.** Em execuções de desenvolvimento ela saiu do roteiro e chegou a sair do papel. As instruções foram endurecidas, mas o risco continua.
 - **Nada julga o tom nem a didática.** As verificações conferem fatos. Se a explicação da conta é clara para uma pessoa leiga, quem diz é a leitura dos relatórios.
 - **A verificação de valores tem uma lista de exceções** para exemplos genéricos, como "de cada R$ 10,00, R$ 1,00 fica com o aplicativo".
@@ -591,9 +644,12 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 - **Desconhecido é um estado, não a ausência de um "não".** Se a viabilidade tivesse só "tem" e "não tem", tudo o que não foi perguntado passaria como "tem". O terceiro estado é o que obriga a elicitação e produz a lista de perguntas pendentes.
 - **Prévia de custo calculada pelo código.** No primeiro teste com as travas, o CMV estava bloqueado e o modelo, querendo ajudar, somou os custos dos ingredientes por conta própria. A soma estava certa, mas contrariava a regra de não deixar conta para o modelo. Em vez de só proibir no prompt, a análise da receita passou a devolver o custo de cada ingrediente e a soma parcial, já rotulada como parcial. Quando o modelo tem o número pronto, não precisa calcular.
 - **Erros que dizem o que fazer.** Um erro de domínio volta como resposta com `mensagem` e `como_resolver`, quase sempre uma pergunta a fazer à Dona Maria ou uma ferramenta a chamar. Nenhuma ferramenta preenche lacuna por conta própria: sem preço, sem conversão ou sem tamanho de embalagem, o CMV não fecha e a pendência é listada.
-- **Orçamento debita a embalagem inteira; o CMV usa só a fração gasta.** Comprar 400 g de creme de leite por R$ 7,00 tira R$ 7,00 do orçamento, mas uma receita que usa 200 g carrega R$ 3,50 no CMV. Comprar mais de um ingrediente que já existe gera custo médio ponderado.
+- **Orçamento debita a embalagem inteira; o CMV usa só a fração gasta.** Comprar 400 g de creme de leite por R$ 7,00 tira R$ 7,00 do orçamento, mas uma receita que usa 200 g carrega R$ 3,50 no CMV.
+- **Custo médio ponderado pelo que está na despensa.** Comprar mais de um ingrediente que já existe mistura dois custos. A média pondera o que restou da planilha, pelo custo da planilha, e cada compra pelo que custou. A primeira versão somava a compra à linha da planilha (total pago ÷ total comprado), o que dá o mesmo resultado na planilha do desafio, onde o estoque é igual ao comprado, mas subestima o custo quando parte do que foi comprado já foi consumida: com 5 kg comprados a R$ 24,90, 2 kg restantes e mais 1 kg comprado a R$ 7,00, a despensa vale 2 × 4,98 + 7,00 = R$ 16,96; pela conta anterior, (24,90 + 7,00) ÷ 6 × 3 = R$ 15,95. Por isso cada item guarda as compras separadas da linha da planilha, e desfazer uma compra devolve exatamente o custo anterior.
+- **Preço que deixa de cobrir o custo tira o prato do pronto.** Como o custo médio muda com uma compra, e a quantidade usada muda quando ela corrige uma medida, um prato pode encarecer depois de ter preço. Recusar a compra seria errado, porque a compra é legítima. Em vez disso a ferramenta que causou a mudança lista os pratos afetados, com o custo de antes e o de agora, e um prato cujo preço ficou abaixo do mínimo ganha uma etapa própria, que impede o cardápio de constar como pronto até ela escolher outro preço.
 - **Medidas aproximadas declaradas e corrigíveis.** Detalhado em [Medidas aproximadas](#medidas-aproximadas).
-- **Preço mínimo arredondado para cima.** CMV ÷ 0,90 raramente dá centavos exatos; arredondar para baixo produziria um "mínimo" que dá prejuízo de fração de centavo. Os cenários também sobem para o próximo múltiplo de R$ 0,50, de modo que a margem real nunca fica abaixo da margem alvo.
+- **Preço mínimo arredondado para cima.** CMV ÷ 0,90 raramente dá centavos exatos; arredondar para baixo produziria um "mínimo" que dá prejuízo de fração de centavo. Os cenários também sobem para o próximo múltiplo de R$ 0,50, de modo que a margem real nunca fica abaixo da margem alvo. Quando a divisão não dá centavos exatos, a resposta traz uma nota com o valor da divisão e o motivo de subir, porque quem confere na calculadora encontra o centavo de baixo.
+- **Dois ou três cenários, garantidos pelo código.** O enunciado pede de dois a três cenários com margens diferentes. A ferramenta recusa uma margem só, margens repetidas e mais de três, e indica `avaliar_preco` para conferir um preço avulso. Ela também não entrega o mesmo preço com dois nomes: em um prato de R$ 0,15 a porção, as margens de 30%, 45% e 60% arredondam todas para R$ 0,50, e os cenários saem como R$ 0,50, R$ 1,00 e R$ 1,50. Cada cenário traz a conta da margem por extenso e o mesmo valor em reais ("de cada R$ 10,00 pagos pelo cliente, R$ 3,32 são lucro"), para a consultora mostrar o que diferencia um do outro sem calcular percentual.
 
 ### Estado, contexto e modelo
 
@@ -611,4 +667,4 @@ O padrão usa o `claude-haiku-5-5` e roda os quatro cenários. `--reavaliar` ref
 - **Skills no plugin, somente leitura.** Elas são versionadas junto das ferramentas que descrevem, e o agente não pode alterá-las. O Hermes, por padrão, lembra o agente de criar skills novas e deixa que ele as grave; aqui o lembrete está desligado (`creation_nudge_interval: 0`) e qualquer escrita fica pendente de aprovação (`write_approval: true`). Um agente que atende uma cliente não deve mudar o próprio procedimento de uma conversa para a outra sem revisão.
 - **Memória nativa só para preferências.** Detalhado em [Memória](#memória).
 - **Busca na web sem chave.** O agente usa o `web_search` e o `web_extract` do Hermes pela camada gratuita, o que dispensa quem avalia de criar mais uma conta. Nos testes, a busca saiu pelo Firecrawl e a leitura da página pelo Keenable, ambos sem credencial.
-- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar). O `claude-haiku-5-5` foi testado com a mesma chave (`sabor-da-maria -m claude-haiku-5-5 chat`): custa cerca de 30 vezes menos por pergunta e conduziu bem a pesquisa de receitas e o registro; nas avaliações de conversa passou nos quatro cenários, com mais rodadas que o Opus e um preço de referência inventado em uma execução de desenvolvimento.
+- **Modelo `claude-opus-5-5`, configurável.** A conversa exige chamadas de ferramenta encadeadas e explicação cuidadosa em português. O provedor e o modelo são trocados sem mexer no repositório, com `sabor-da-maria model`. O custo medido está em [Como usar](#como-usar). O `claude-haiku-5-5` foi testado com a mesma chave (`sabor-da-maria -m claude-haiku-5-5 chat`): custa cerca de 30 vezes menos por pergunta e conduziu bem a pesquisa de receitas e o registro; nas avaliações de conversa passou nos quatro cenários na versão 0.5.0, com mais rodadas que o Opus e um preço de referência inventado em uma execução de desenvolvimento, e em três dos quatro na versão 0.6.0.

@@ -28,22 +28,28 @@ from .dona_maria import MODELO_PADRAO, DonaMaria, carregar_env  # noqa: E402
 
 
 def conversar(cenario: Cenario, modelo: str, modelo_da_simulacao: str, trabalho: Path) -> tuple[list[tuple[str, str]], dict, int]:
-    """Conduz a conversa até a Dona Maria encerrar ou o limite de rodadas. Devolve a conversa, o uso e as chamadas ao modelo."""
+    """Conduz a conversa até a Dona Maria encerrar ou o limite de rodadas. Devolve a conversa, o uso e as chamadas ao modelo.
+
+    A despedida dela ainda é entregue à consultora, que responde uma última vez. Ela pode decidir e
+    se despedir na mesma mensagem ("fica R$ 12,00, obrigada!"), e parar ali deixaria a decisão sem registro.
+    """
     planilha = criar_planilha(trabalho / "despensa_dona_maria.xlsx")
     maria = DonaMaria(cenario, modelo_da_simulacao)
     arquivo_de_uso = trabalho / "uso.json"
     conversa = [("maria", cenario.abertura.format(planilha=planilha))]
     chamadas = 0
+    ela_se_despediu = False
     for rodada in range(cenario.max_rodadas):
         resposta = agente.enviar(conversa[-1][1], continuar=rodada > 0, modelo=modelo, cwd=trabalho, arquivo_de_uso=arquivo_de_uso)
         conversa.append(("consultora", resposta))
         chamadas += agente.uso(arquivo_de_uso).get("api_calls", 0)
         print(f"    rodada {rodada + 1}: consultora respondeu ({len(resposta)} caracteres)", flush=True)
-        fala, terminou = maria.responder(conversa)
-        if fala:
-            conversa.append(("maria", fala))
-        if terminou or not fala:
+        if ela_se_despediu:
             break
+        fala, ela_se_despediu = maria.responder(conversa)
+        if not fala:
+            break
+        conversa.append(("maria", fala))
     return conversa, agente.uso(arquivo_de_uso), chamadas
 
 

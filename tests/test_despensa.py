@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import criar_planilha
+from conftest import DESPENSA, criar_planilha
 from cozinha.despensa import EMBALAGEM_DESCONHECIDA, Catalogo, ler_planilha
 from cozinha.erros import IngredienteAmbiguo, IngredienteNaoEncontrado, PlanilhaInvalida
 from cozinha.unidades import CONTAGEM, MASSA, VOLUME
@@ -40,6 +40,22 @@ def test_custo_unitario_vem_do_cruzamento_das_abas(catalogo, nome, dimensao, est
     assert (item.dimensao, item.estoque) == (dimensao, Decimal(estoque))
     assert item.custo_formatado() == custo_formatado
     assert item.custo_unitario == item.preco_pago / item.comprado
+
+
+def test_custo_unitario_divide_pelo_comprado_e_nao_pelo_estoque(tmp_path):
+    """Na planilha do desafio o estoque é igual ao comprado em todas as linhas; aqui não, e em unidades diferentes."""
+    caminho = criar_planilha(
+        tmp_path / "parcial.xlsx",
+        despensa=[("Arroz", 2000, "g"), ("Leite", 0.5, "L"), ("Ovos", 6, "un")],
+        precos=[("Arroz", 5, "kg", 24.9), ("Leite", 2000, "ml", 10), ("Ovos", 30, "un", 24)],
+    )
+    itens, avisos = ler_planilha(caminho)
+    assert avisos == []
+    assert [(item.nome, item.estoque, item.comprado, item.custo_formatado()) for item in itens] == [
+        ("Arroz", Decimal(2000), Decimal(5000), "R$ 4,98/kg"),  # 24,90 ÷ 5 kg, e não 24,90 ÷ 2 kg
+        ("Leite", Decimal(500), Decimal(2000), "R$ 5,00/L"),
+        ("Ovos", Decimal(6), Decimal(30), "R$ 0,80/un"),
+    ]
 
 
 def test_embalagem_sem_peso_fica_pendente_e_ovo_nao(catalogo):
@@ -168,3 +184,18 @@ def test_planilha_original_do_desafio_quando_presente():
     assert avisos == []
     assert sum(item.preco_pago for item in itens) == Decimal("663.39")
     assert [item.nome for item in itens if item.pendencia] == ["Cobertura de chocolate"]
+
+
+def test_a_despensa_dos_testes_e_a_planilha_do_desafio(planilha):
+    """Os valores conferidos à mão nos testes valem para o arquivo real: a réplica tem as mesmas linhas."""
+    original = Path(__file__).resolve().parent.parent / "despensa_dona_maria.xlsx"
+    if not original.exists():
+        pytest.skip("despensa_dona_maria.xlsx não está na raiz do repositório")
+
+    def linhas(caminho):
+        return [
+            (i.nome, i.dimensao, i.estoque, i.comprado, i.preco_pago, i.unidade_planilha, i.pendencia) for i in ler_planilha(caminho)[0]
+        ]
+
+    assert linhas(planilha) == linhas(original)
+    assert len(DESPENSA) == 37

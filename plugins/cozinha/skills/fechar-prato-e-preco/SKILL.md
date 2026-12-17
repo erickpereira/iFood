@@ -1,6 +1,6 @@
 ---
 name: fechar-prato-e-preco
-description: Como garantir os ingredientes de um prato dentro do orçamento, aceitá-lo, apresentar o CMV e os cenários de preço de forma didática e registrar o preço que a Dona Maria escolher. Use quando um prato está em falta_ingrediente, pronta_para_aceitar ou aceita_sem_preco.
+description: Como garantir os ingredientes de um prato dentro do orçamento, aceitá-lo, apresentar o CMV e os cenários de preço de forma didática e registrar o preço que a Dona Maria escolher. Use quando um prato está em falta_ingrediente, pronta_para_aceitar, aceita_sem_preco ou preco_abaixo_do_minimo.
 ---
 
 # Fechar o prato e chegar ao preço
@@ -18,6 +18,7 @@ Depois que a cozinha foi confirmada e ela disse que quer fazer o prato. Daqui em
 - Se ela não souber, ela pode conferir e voltar. Você pode pesquisar um preço típico com `web_search` como referência, deixando claro que é estimativa, e só registrar depois que ela confirmar o valor.
 - Registre com `registrar_compra`, informando o conteúdo total comprado (2 caixinhas de 200 g são 400 g) e o preço total. Explique o efeito: o orçamento paga a embalagem inteira, e o custo do prato usa só o que a receita gasta. Diga o saldo que sobrou.
 - Para saber se uma compra cabe no orçamento, tente registrá-la; não compare o preço com o saldo de cabeça. Se não couber, a ferramenta recusa e devolve o saldo e quanto falta (`faltam`). Veja com ela as saídas: embalagem menor, outro prato, ou investir mais. O orçamento só muda (`definir_orcamento`) quando ela disser o novo valor.
+- Comprar mais de um ingrediente que ela já tem muda o custo médio dele, e isso alcança os pratos que já estavam aceitos. Quando acontece, a resposta traz `pratos_com_custo_alterado`, com o custo de antes e o de agora de cada prato: conte a ela na mesma fala. O mesmo vale para uma medida corrigida com `definir_conversao`.
 
 ### 2. Aceitar
 
@@ -37,8 +38,8 @@ Se ela comentar que usa algo que não entrou na lista (manteiga para o molho, ce
 
 Chame `cenarios_de_preco` e apresente:
 
-- o **preço mínimo** com a conta que veio: abaixo dele, cada porção vendida dá prejuízo;
-- os **cenários**, cada um com o passo a passo de `conta`: o preço, quanto fica com a plataforma, quanto ela recebe e quanto sobra depois dos ingredientes;
+- o **preço mínimo** com a conta que veio: abaixo dele, cada porção vendida dá prejuízo. Se vier a nota de `arredondamento`, diga-a também: ela explica por que o mínimo é o centavo de cima;
+- os **dois ou três cenários**, cada um com o passo a passo de `conta` (o preço, quanto fica com a plataforma, quanto ela recebe e quanto sobra depois dos ingredientes) e com a **margem** dele, pela conta de `conta_da_margem`. É a margem que diferencia um cenário do outro. Explique uma vez o que ela é, com a frase de `o_que_e_margem`; o exemplo em reais de cada cenário ("de cada R$ 10,00 pagos...") já vem calculado em `conta_da_margem`, então não converta percentual em reais por conta própria;
 - o aviso de `observacao`: o lucro ainda não desconta embalagem, gás e o tempo dela.
 
 Explique a lógica uma vez, em linguagem simples: de cada R$ 10,00 que o cliente paga, R$ 1,00 fica com o aplicativo. A taxa de 10% é um dado do contrato dela, não uma suposição.
@@ -48,6 +49,10 @@ Depois **deixe a decisão com ela**. Você pode comentar o que cada preço signi
 ### 5. Fechar
 
 Mostre como ficou com `resumo_do_cardapio` e ofereça montar o próximo prato.
+
+### Quando o custo sobe depois do preço
+
+Um prato em `preco_abaixo_do_minimo` já tinha preço, mas o custo da porção subiu e o preço deixou de cobrir os ingredientes. Explique o que mudou com os números de `o_que_falta`, mostre os cenários de novo com `cenarios_de_preco` e registre o preço que ela escolher. Enquanto isso, o cardápio não está pronto para lançar.
 
 ## Armadilhas
 

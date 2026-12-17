@@ -20,7 +20,7 @@ from .numeros import texto
 from .receitas import Receita
 from .viabilidade import PerfilCozinha
 
-VERSAO = 2
+VERSAO = 3  # 3: as compras deixaram de ser somadas à linha da planilha de cada item
 ORCAMENTO_PADRAO = Decimal("80.00")  # orçamento para complementos informado no enunciado
 
 
@@ -98,6 +98,31 @@ class Estado:
 
     @classmethod
     def de_dict(cls, dados: dict) -> Estado:
+        estado = cls._ler(dados)
+        if int(dados.get("versao", 1)) < 3:
+            estado._separar_compras_da_planilha()
+        return estado
+
+    def _separar_compras_da_planilha(self) -> None:
+        """Converte um estado antigo, em que cada compra era somada à linha da planilha do item.
+
+        Com as duas coisas juntas, o custo médio ponderava pela quantidade comprada na planilha,
+        e não pelo que restava dela na despensa.
+        """
+        por_chave = {item.chave: item for item in self.itens}
+        for compra in self.compras:
+            item = por_chave.get(compra.chave)
+            if item is None:
+                continue
+            item.complemento += compra.quantidade
+            item.pago_no_complemento += compra.preco
+            item.comprado -= compra.quantidade
+            item.preco_pago = (item.preco_pago or Decimal(0)) - compra.preco
+            if item.comprado <= 0:
+                item.comprado, item.preco_pago = Decimal(0), None
+
+    @classmethod
+    def _ler(cls, dados: dict) -> Estado:
         return cls(
             planilha=dados.get("planilha", ""),
             planilha_hash=dados.get("planilha_hash", ""),

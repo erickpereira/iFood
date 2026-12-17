@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 
 from .erros import EntradaInvalida
-from .numeros import brl, centavos, centavos_acima, dec, percentual
+from .numeros import CENTAVO, brl, centavos, centavos_acima, dec, numero, percentual
 
 TAXA_PLATAFORMA = Decimal("0.10")
 MARGENS_PADRAO = (Decimal("0.30"), Decimal("0.45"), Decimal("0.60"))
@@ -24,6 +24,11 @@ ROTULOS_PADRAO = ("competitivo", "equilibrado", "confortável")
 PASSO_PADRAO = Decimal("0.50")  # preços de cardápio terminam em ,00 ou ,50
 
 AVISO_CUSTOS = "O lucro desconta só os ingredientes e a taxa da plataforma. Embalagem, gás e o seu tempo ainda saem desse valor."
+# Sem exemplo numérico de propósito: um exemplo genérico aqui foi adaptado de cabeça pelo modelo a um
+# cenário ("cerca de R$ 4,60"). O número de cada cenário vem pronto em ``Avaliacao.conta_da_margem``.
+O_QUE_E_MARGEM = (
+    "Margem é a parte do preço que sobra para a senhora depois da taxa da plataforma e dos ingredientes: lucro ÷ preço de venda."
+)
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,13 @@ class Avaliacao:
             linhas.append("Por fração de centavo, este preço ainda fica abaixo do mínimo que cobre os ingredientes.")
         return linhas
 
+    def conta_da_margem(self) -> str:
+        """A margem por extenso e em reais: de cada R$ 10,00 pagos pelo cliente, quanto é lucro."""
+        conta = f"{brl(self.lucro)} ÷ {brl(self.preco)} = {percentual(self.margem)} do preço"
+        if self.lucro <= 0:
+            return conta
+        return f"{conta}: de cada R$ 10,00 pagos pelo cliente, {brl(self.margem * 10)} são lucro"
+
 
 def _validar_cmv(cmv) -> Decimal:
     valor = centavos(cmv)
@@ -91,6 +103,21 @@ def preco_minimo(cmv, taxa: Decimal = TAXA_PLATAFORMA) -> Decimal:
     daria prejuízo de fração de centavo por porção.
     """
     return centavos_acima(_validar_cmv(cmv) / (1 - taxa))
+
+
+def conta_do_preco_minimo(cmv, taxa: Decimal = TAXA_PLATAFORMA) -> dict:
+    """O preço mínimo com a divisão por extenso e, quando ela não dá centavos exatos, o porquê de subir."""
+    custo = _validar_cmv(cmv)
+    exato = custo / (1 - taxa)
+    minimo = preco_minimo(custo, taxa)
+    fica = f"{1 - taxa:.2f}".replace(".", ",")
+    saida = {"preco": minimo, "conta": f"{brl(custo)} ÷ {fica} = {brl(minimo)}"}
+    if exato != minimo:
+        saida["arredondamento"] = (
+            f"A divisão dá R$ {numero(exato, 4)}. O mínimo é o centavo de cima, {brl(minimo)}: "
+            f"com {brl(minimo - CENTAVO)}, o que a senhora recebe já não cobre os ingredientes."
+        )
+    return saida
 
 
 def preco_para_margem(cmv, margem, taxa: Decimal = TAXA_PLATAFORMA) -> Decimal:
@@ -122,20 +149,32 @@ class Cenario:
     margem_alvo: Decimal
     preco_exato: Decimal  # antes do arredondamento de cardápio
     avaliacao: Avaliacao  # do preço arredondado, que é o proposto
+    afastado: bool = False  # arredondado, o preço coincidia com o do cenário anterior e subiu um passo
 
 
 def cenarios(cmv, margens=None, taxa: Decimal = TAXA_PLATAFORMA, passo=PASSO_PADRAO) -> list[Cenario]:
-    """Monta um cenário de preço para cada margem alvo, do mais barato ao mais caro.
+    """Monta dois ou três cenários de preço, um por margem alvo, do mais barato ao mais caro.
 
-    O preço proposto é arredondado para cima no passo de cardápio. Com passos múltiplos de
-    R$ 0,10 a taxa de 10% é exata em centavos, então a margem real nunca fica abaixo do alvo.
+    São sempre dois ou três, com margens e preços diferentes: é o que dá para comparar. O preço
+    proposto é arredondado para cima no passo de cardápio. Quando o custo é baixo, dois cenários
+    podem cair no mesmo preço arredondado; nesse caso o segundo sobe mais um passo, para a Dona
+    Maria não receber o mesmo preço com dois nomes. Subir o preço só aumenta a margem. Com passos
+    múltiplos de R$ 0,10 a taxa de 10% é exata em centavos, e a margem real nunca fica abaixo do alvo.
     """
-    alvos = sorted(dec(m) for m in margens) if margens else list(MARGENS_PADRAO)
-    if not 1 <= len(alvos) <= 5:
-        raise EntradaInvalida("Informe de 1 a 5 margens.")
+    alvos = sorted({dec(m) for m in margens}) if margens else list(MARGENS_PADRAO)
+    if not 2 <= len(alvos) <= 3:
+        raise EntradaInvalida(
+            "Informe duas ou três margens diferentes.",
+            como_resolver="Dois ou três preços se comparam bem. Para conferir um preço específico, use avaliar_preco.",
+        )
     rotulos = ROTULOS_PADRAO if len(alvos) == len(ROTULOS_PADRAO) else tuple(f"margem de {percentual(m)}" for m in alvos)
-    saida = []
+    degrau = dec(passo) if dec(passo) > 0 else CENTAVO
+    saida: list[Cenario] = []
     for rotulo, alvo in zip(rotulos, alvos, strict=True):
         exato = preco_para_margem(cmv, alvo, taxa)
-        saida.append(Cenario(rotulo, alvo, exato, avaliar(cmv, arredondar_para_cardapio(exato, passo), taxa)))
+        proposto = arredondar_para_cardapio(exato, passo)
+        afastado = bool(saida) and proposto <= saida[-1].avaliacao.preco
+        if afastado:
+            proposto = saida[-1].avaliacao.preco + degrau
+        saida.append(Cenario(rotulo, alvo, exato, avaliar(cmv, proposto, taxa), afastado))
     return saida

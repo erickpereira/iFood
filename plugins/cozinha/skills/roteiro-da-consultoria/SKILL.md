@@ -28,6 +28,7 @@ Toda resposta de `registrar_receita` e `analisar_receita` traz `situacao_do_prat
 | `falta_ingrediente` | Ver o que falta, o preço com ela e registrar as compras | `cozinha:fechar-prato-e-preco` |
 | `pronta_para_aceitar` | Confirmar com ela e aceitar o prato | `cozinha:fechar-prato-e-preco` |
 | `aceita_sem_preco` | Mostrar o CMV e os cenários e registrar o preço que ela escolher | `cozinha:fechar-prato-e-preco` |
+| `preco_abaixo_do_minimo` | O custo subiu depois do preço: mostrar a conta nova e pedir outro preço | `cozinha:fechar-prato-e-preco` |
 | `no_cardapio` | Prato concluído: oferecer o próximo ou o resumo do cardápio | |
 
 Carregue a skill da etapa com `skill_view` na primeira vez que entrar nela em uma conversa. Cada uma traz o passo a passo e as armadilhas daquela etapa.

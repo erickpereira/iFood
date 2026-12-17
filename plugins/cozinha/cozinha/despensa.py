@@ -26,23 +26,45 @@ class Item:
 
     nome: str
     dimensao: str
-    estoque: Decimal
-    comprado: Decimal = Decimal(0)  # quantidade a que ``preco_pago`` se refere
-    preco_pago: Decimal | None = None
+    estoque: Decimal  # tudo o que há na despensa, incluindo o que veio de compras complementares
+    comprado: Decimal = Decimal(0)  # quantidade da aba Precos, a que ``preco_pago`` se refere
+    preco_pago: Decimal | None = None  # preço total da aba Precos
     unidade_planilha: str = ""
     origem: str = "despensa"  # "despensa" ou "compra"
     pendencia: str = ""  # por que o item ainda não pode ser convertido para peso ou volume
+    complemento: Decimal = Decimal(0)  # quanto do estoque veio de compras complementares
+    pago_no_complemento: Decimal = Decimal(0)  # quanto essas compras custaram
 
     @property
     def chave(self) -> str:
         return normalizar(self.nome)
 
     @property
+    def base_do_custo(self) -> tuple[Decimal, Decimal] | None:
+        """``(valor, quantidade)`` de onde sai o custo unitário, ou ``None`` se não há preço.
+
+        Sem compra complementar é a linha da aba Precos: preço total pago e quantidade comprada.
+        Com compra, é o que está na despensa agora: o que restou da planilha vale o custo da
+        planilha, e cada compra vale o que custou (custo médio ponderado pelo estoque). Se o que
+        veio da planilha não tem preço, ou já não resta nada dele, vale só o preço das compras.
+        """
+        tem_preco = self.preco_pago is not None and self.comprado > 0
+        if self.complemento <= 0:
+            return (self.preco_pago, self.comprado) if tem_preco else None
+        da_planilha = self.estoque - self.complemento
+        if not tem_preco or da_planilha <= 0:
+            return self.pago_no_complemento, self.complemento
+        # Multiplica antes de dividir: quando o estoque é igual ao comprado, o valor sai exato.
+        return da_planilha * self.preco_pago / self.comprado + self.pago_no_complemento, self.estoque
+
+    @property
     def custo_unitario(self) -> Decimal | None:
-        """Reais por unidade base: preço total pago ÷ quantidade comprada."""
-        if self.preco_pago is None or self.comprado <= 0:
+        """Reais por unidade base: o valor de ``base_do_custo`` dividido pela quantidade dele."""
+        base = self.base_do_custo
+        if base is None:
             return None
-        return self.preco_pago / self.comprado
+        valor, quantidade = base
+        return valor / quantidade
 
     def estoque_formatado(self) -> str:
         return formatar_quantidade(self.estoque, self.dimensao)
@@ -68,6 +90,8 @@ class Item:
             "unidade_planilha": self.unidade_planilha,
             "origem": self.origem,
             "pendencia": self.pendencia,
+            "complemento": texto(self.complemento),
+            "pago_no_complemento": texto(self.pago_no_complemento),
         }
 
     @classmethod
@@ -82,6 +106,8 @@ class Item:
             unidade_planilha=dados.get("unidade_planilha", ""),
             origem=dados.get("origem", "despensa"),
             pendencia=dados.get("pendencia", ""),
+            complemento=Decimal(dados.get("complemento", "0")),
+            pago_no_complemento=Decimal(dados.get("pago_no_complemento", "0")),
         )
 
 

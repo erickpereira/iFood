@@ -10,7 +10,9 @@ As travas do fluxo ficam aqui, e não em instruções ao modelo:
 - uma compra só é registrada para uma receita que a Dona Maria disse que quer fazer e que ela
   comprovadamente consegue produzir (nenhuma exigência desconhecida, nenhum impedimento);
 - um prato só é aceito com opinião favorável, viabilidade confirmada e ingredientes garantidos;
-- CMV e preço só são calculados para pratos aceitos.
+- CMV e preço só são calculados para pratos aceitos;
+- um preço abaixo do mínimo não é registrado, e um prato cujo custo subiu depois do preço, a ponto
+  de o preço ficar abaixo do mínimo, sai da condição de pronto até o preço ser revisto.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ FALTA_A_OPINIAO = "falta_a_opiniao_dela"
 FALTA_INGREDIENTE = "falta_ingrediente"
 PRONTA_PARA_ACEITAR = "pronta_para_aceitar"
 ACEITA_SEM_PRECO = "aceita_sem_preco"
+PRECO_ABAIXO_DO_MINIMO = "preco_abaixo_do_minimo"
 NO_CARDAPIO = "no_cardapio"
 
 
@@ -129,6 +132,15 @@ class Cozinha:
                 return ACEITA_SEM_PRECO, [
                     "Calcular o CMV, mostrar os cenários de preço e registrar a escolha da Dona Maria com definir_preco."
                 ]
+            if analise.completa and analise.cmv_por_porcao > 0:
+                cmv = analise.cmv_por_porcao
+                if precificacao.avaliar(cmv, receita.preco).da_prejuizo:
+                    # O custo pode subir depois do preço: uma compra muda o custo médio, uma medida corrigida muda a quantidade.
+                    return PRECO_ABAIXO_DO_MINIMO, [
+                        f"O custo da porção passou a {brl(cmv)} depois que o preço foi definido: {brl(receita.preco)} ficou abaixo "
+                        f"do mínimo de {brl(precificacao.preco_minimo(cmv))}. Mostrar a conta à Dona Maria com avaliar_preco ou "
+                        "cenarios_de_preco e registrar o novo preço com definir_preco."
+                    ]
             return NO_CARDAPIO, []
         faltas: list[str] = []
         if viab.status == viabilidade.REQUISITOS_NAO_INFORMADOS:
@@ -172,6 +184,48 @@ class Cozinha:
                 pendencias=[linha.mensagem for linha in analise.linhas if not linha.resolvida],
             )
         return analise
+
+    def _custos_do_cardapio(self) -> dict[str, Decimal | None]:
+        """CMV por porção de cada prato aceito; ``None`` quando o custo não fecha por falta de ingrediente."""
+        custos: dict[str, Decimal | None] = {}
+        for receita in self.estado.receitas.values():
+            if receita.aceita:
+                analise = self._analise(receita.id)
+                custos[receita.id] = analise.cmv_por_porcao if analise.completa else None
+        return custos
+
+    def _pratos_com_custo_alterado(self, antes: dict[str, Decimal | None]) -> list[dict]:
+        """O que mudou no custo dos pratos aceitos desde ``antes``, para o agente avisar na hora.
+
+        Uma compra muda o custo médio do ingrediente e uma medida corrigida muda a quantidade usada,
+        e as duas coisas valem também para pratos que já tinham CMV apresentado e preço escolhido.
+        """
+        alterados = []
+        for receita_id, custo_antes in antes.items():
+            receita = self.estado.receitas[receita_id]
+            analise = self._analise(receita_id)
+            custo_agora = analise.cmv_por_porcao if analise.completa else None
+            if custo_agora == custo_antes:
+                continue
+            situacao, faltas = self._situacao(receita, analise, self._viabilidade(receita))
+            registro = {"receita_id": receita.id, "nome": receita.nome, "situacao_do_prato": situacao}
+            if custo_agora is None:
+                registro["aviso"] = "O prato ficou sem algum ingrediente garantido. Confira com analisar_receita."
+            else:
+                registro["cmv_por_porcao_antes"] = "não fechava" if custo_antes is None else brl(custo_antes)
+                registro["cmv_por_porcao_agora"] = brl(custo_agora)
+                if receita.preco is None or custo_agora <= 0:
+                    registro["aviso"] = "O preço ainda não foi definido; os cenários já usam o custo novo."
+                elif situacao == PRECO_ABAIXO_DO_MINIMO:
+                    registro["aviso"] = faltas[0]
+                else:
+                    avaliacao = precificacao.avaliar(custo_agora, receita.preco)
+                    registro["aviso"] = (
+                        f"O preço de {brl(receita.preco)} continua acima do mínimo ({brl(precificacao.preco_minimo(custo_agora))}), "
+                        f"mas o lucro por porção passou a {brl(avaliacao.lucro)}. Avise a Dona Maria."
+                    )
+            alterados.append(registro)
+        return alterados
 
     def _orcamento(self) -> dict:
         estado = self.estado
@@ -232,9 +286,8 @@ class Cozinha:
     def _resumo_da_carga(self, ja_estava_carregada: bool) -> dict:
         estado = self.estado
         da_planilha = [item for item in estado.itens if item.origem == "despensa"]
-        # O preço dos itens inclui o que foi comprado depois; o total da despensa é só o da planilha.
+        # Só o que veio da aba Precos; as compras complementares ficam à parte em cada item.
         total = sum((item.preco_pago for item in da_planilha if item.preco_pago is not None), Decimal(0))
-        total -= sum((c.preco for c in estado.compras if any(c.chave == item.chave for item in da_planilha)), Decimal(0))
         resposta = {
             "ok": True,
             "planilha": estado.planilha,
@@ -292,14 +345,16 @@ class Cozinha:
         item.dimensao, item.pendencia = medida.dimensao, ""
         item.estoque *= conteudo
         item.comprado *= conteudo
+        item.complemento *= conteudo
         item.unidade_planilha = f"{item.unidade_planilha} de {numero(quantidade, 3)} {medida.nome}"
         for compra in self.estado.compras:
             if compra.chave == item.chave:
                 compra.quantidade, compra.dimensao = compra.quantidade * conteudo, medida.dimensao
         self._salvar()
         resposta = {"ok": True, **self._resumo_item(item)}
-        if item.preco_pago is not None:
-            resposta["conta"] = f"{brl(item.preco_pago)} ÷ {formatar_quantidade(item.comprado, item.dimensao)} = {item.custo_formatado()}"
+        if item.base_do_custo is not None:
+            valor, comprado = item.base_do_custo
+            resposta["conta"] = f"{brl(valor)} ÷ {formatar_quantidade(comprado, item.dimensao)} = {item.custo_formatado()}"
         return resposta
 
     def definir_conversao(self, ingrediente: str, medida: str, equivale_a, unidade: str = "g") -> dict:
@@ -311,16 +366,22 @@ class Cozinha:
         gramas = dec(equivale_a) * peso.fator
         if gramas <= 0:
             raise EntradaInvalida("O peso equivalente precisa ser maior que zero.")
+        por_peca = referencia.tipo == "peca" or (referencia.tipo == "metrica" and referencia.dimensao == CONTAGEM)
+        if referencia.tipo != "caseira" and not por_peca:
+            raise EntradaInvalida("A medida precisa ser caseira (xícara, colher) ou por peça (unidade, dente, lata).")
+        custos_antes = self._custos_do_cardapio()
         registro = self.estado.conversoes.setdefault(item.chave, {})
-        if referencia.tipo == "caseira":
-            registro["g_por_xicara"] = texto(gramas * ML_POR_XICARA / referencia.fator)
-        elif referencia.tipo == "peca" or (referencia.tipo == "metrica" and referencia.dimensao == CONTAGEM):
+        if por_peca:
             registro.setdefault("pecas", {})[nome_da_peca(referencia)] = texto(gramas)
         else:
-            raise EntradaInvalida("A medida precisa ser caseira (xícara, colher) ou por peça (unidade, dente, lata).")
+            registro["g_por_xicara"] = texto(gramas * ML_POR_XICARA / referencia.fator)
         self._salvar()
         rotulo = "unidade" if referencia.tipo == "metrica" else referencia.nome
-        return {"ok": True, "ingrediente": item.nome, "registrado": f"1 {rotulo} de {item.nome} = {numero(gramas, 1)} g"}
+        resposta = {"ok": True, "ingrediente": item.nome, "registrado": f"1 {rotulo} de {item.nome} = {numero(gramas, 1)} g"}
+        alterados = self._pratos_com_custo_alterado(custos_antes)
+        if alterados:
+            resposta["pratos_com_custo_alterado"] = alterados
+        return resposta
 
     # ------------------------------------------------------ perfil da cozinha
 
@@ -471,6 +532,7 @@ class Cozinha:
                 faltam=brl(preco - self.estado.saldo),
                 **self._orcamento(),
             )
+        custos_antes = self._custos_do_cardapio()  # antes de o item novo entrar no catálogo
         item = catalogo.encontrar(nome)
         if item is None:
             item = Item(nome.strip(), medida.dimensao, Decimal(0), origem="compra", unidade_planilha=medida.nome)
@@ -487,13 +549,13 @@ class Cozinha:
                 f"'{item.nome}' está no estoque em {BASE[item.dimensao]}; informe a compra em uma unidade de {item.dimensao}."
             )
         item.estoque += quantidade_base
-        item.comprado += quantidade_base
-        item.preco_pago = (item.preco_pago or Decimal(0)) + preco
+        item.complemento += quantidade_base
+        item.pago_no_complemento += preco
         compra = Compra(f"c{self.estado.proxima_compra}", item.chave, item.nome, quantidade_base, item.dimensao, preco, receita)
         self.estado.proxima_compra += 1
         self.estado.compras.append(compra)
         self._salvar()
-        return {
+        resposta = {
             "ok": True,
             "compra_id": compra.id,
             "ingrediente": item.nome,
@@ -503,6 +565,10 @@ class Cozinha:
             "custo_unitario": item.custo_formatado(),
             **self._orcamento(),
         }
+        alterados = self._pratos_com_custo_alterado(custos_antes)
+        if alterados:
+            resposta["pratos_com_custo_alterado"] = alterados
+        return resposta
 
     def remover_compra(self, compra_id: str) -> dict:
         procurada = str(compra_id).strip().lower()
@@ -521,25 +587,27 @@ class Cozinha:
                     "depois a compra pode ser removida."
                 ),
             )
+        custos_antes = self._custos_do_cardapio()
         item = next((i for i in self.estado.itens if i.chave == compra.chave), None)
         if item is not None:
             item.estoque -= compra.quantidade
-            item.comprado -= compra.quantidade
-            item.preco_pago = (item.preco_pago or Decimal(0)) - compra.preco
-            if item.comprado <= 0:
-                if item.origem == "compra":
-                    self.estado.itens.remove(item)
-                else:
-                    item.comprado, item.preco_pago = Decimal(0), None
+            item.complemento -= compra.quantidade
+            item.pago_no_complemento -= compra.preco
+            if item.origem == "compra" and item.complemento <= 0:
+                self.estado.itens.remove(item)
         self.estado.compras.remove(compra)
         self._salvar()
-        return {
+        resposta = {
             "ok": True,
             "removida": compra.id,
             "ingrediente": compra.nome,
             "devolvido_ao_orcamento": brl(compra.preco),
             **self._orcamento(),
         }
+        alterados = self._pratos_com_custo_alterado(custos_antes)
+        if alterados:
+            resposta["pratos_com_custo_alterado"] = alterados
+        return resposta
 
     # ---------------------------------------------------------------- receitas
 
@@ -819,8 +887,14 @@ class Cozinha:
             "lucro_por_porcao_valor": _valor(avaliacao.lucro),
             "margem_real": percentual(avaliacao.margem),
             "conta": avaliacao.passo_a_passo(),
+            "conta_da_margem": avaliacao.conta_da_margem(),
         }
-        if avaliacao.preco != cenario.preco_exato:
+        if cenario.afastado:
+            saida["arredondamento"] = (
+                f"O preço exato para a margem alvo é {brl(cenario.preco_exato)}. Arredondado, ele coincidia com o do cenário "
+                f"anterior; por isso subiu mais um passo, para {brl(avaliacao.preco)}."
+            )
+        elif avaliacao.preco != cenario.preco_exato:
             saida["arredondamento"] = (
                 f"O preço exato para a margem alvo é {brl(cenario.preco_exato)}; foi arredondado para cima, para {brl(avaliacao.preco)}."
             )
@@ -830,21 +904,25 @@ class Cozinha:
         analise = self._prato_aceito(receita_id)
         cmv = analise.cmv_por_porcao
         taxa = precificacao.TAXA_PLATAFORMA
-        minimo = precificacao.preco_minimo(cmv)
-        fica = f"{1 - taxa:.2f}".replace(".", ",")
+        cenarios = [self._cenario(c) for c in precificacao.cenarios(cmv, margens, taxa, dec(arredondar_para))]
+        minimo = precificacao.conta_do_preco_minimo(cmv, taxa)
+        preco_minimo = {
+            "preco": brl(minimo["preco"]),
+            "preco_valor": _valor(minimo["preco"]),
+            "conta": minimo["conta"],
+            "significado": "Abaixo deste preço, cada porção vendida dá prejuízo.",
+        }
+        if "arredondamento" in minimo:
+            preco_minimo["arredondamento"] = minimo["arredondamento"]
         return {
             "ok": True,
             "receita_id": analise.receita.id,
             "nome": analise.receita.nome,
             "cmv_por_porcao": brl(cmv),
             "taxa_da_plataforma": percentual(taxa),
-            "preco_minimo": {
-                "preco": brl(minimo),
-                "preco_valor": _valor(minimo),
-                "conta": f"{brl(cmv)} ÷ {fica} = {brl(minimo)}",
-                "significado": "Abaixo deste preço, cada porção vendida dá prejuízo.",
-            },
-            "cenarios": [self._cenario(c) for c in precificacao.cenarios(cmv, margens, taxa, dec(arredondar_para))],
+            "preco_minimo": preco_minimo,
+            "o_que_e_margem": precificacao.O_QUE_E_MARGEM,
+            "cenarios": cenarios,
             "observacao": precificacao.AVISO_CUSTOS,
             "decisao": (
                 "A escolha do preço é da Dona Maria. Outro valor pode ser conferido com avaliar_preco; "
@@ -868,6 +946,7 @@ class Cozinha:
             "margem": percentual(avaliacao.margem),
             "da_prejuizo": avaliacao.da_prejuizo,
             "conta": avaliacao.passo_a_passo(),
+            "conta_da_margem": avaliacao.conta_da_margem(),
             "preco_minimo": brl(minimo),
             "observacao": precificacao.AVISO_CUSTOS,
         }
@@ -902,6 +981,7 @@ class Cozinha:
             "lucro_por_receita": brl(lucro_da_receita),
             "conta_por_receita": f"{brl(avaliacao.lucro)} × {receita.rendimento} porções = {brl(lucro_da_receita)}",
             "conta": avaliacao.passo_a_passo(),
+            "conta_da_margem": avaliacao.conta_da_margem(),
             "observacao": precificacao.AVISO_CUSTOS,
         }
 
@@ -940,6 +1020,8 @@ class Cozinha:
                             margem=percentual(avaliacao.margem),
                             lucro_por_receita=brl(avaliacao.lucro * receita.rendimento),
                         )
+                if faltas:
+                    prato["o_que_falta"] = faltas
                 cardapio.append(prato)
         return {
             "ok": True,

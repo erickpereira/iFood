@@ -2,7 +2,7 @@
 # Este repositório é instalado como um perfil com:
 #   hermes profile install <caminho ou URL do repositório> --alias
 name: sabor-da-maria
-version: 0.5.0
+version: 0.6.0
 description: "Consultora de cardápio e precificação do delivery Sabor da Maria"
 hermes_requires: ">=1.0.2"
 

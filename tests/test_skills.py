@@ -76,6 +76,7 @@ def test_o_roteiro_cobre_todas_as_etapas_de_um_prato():
         servico.FALTA_INGREDIENTE,
         servico.PRONTA_PARA_ACEITAR,
         servico.ACEITA_SEM_PRECO,
+        servico.PRECO_ABAIXO_DO_MINIMO,
         servico.NO_CARDAPIO,
     ]
     for etapa in etapas:

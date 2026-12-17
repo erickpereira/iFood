@@ -1,0 +1,114 @@
+[
+ [
+  "maria",
+  "Oi! Sou a Dona Maria. A planilha da minha despensa está em /tmp/avaliacao-caminho-feliz-2q2u16e7/despensa_dona_maria.xlsx. Quero vender panqueca de carne gratinada. A minha receita rende 4 porções e leva 200 g de farinha de trigo, 500 ml de leite integral, 2 ovos, 300 g de carne moída, 100 g de mussarela e 1 caixinha de 200 g de creme de leite, que eu ainda não tenho. Bato a massa no liquidificador, frito as panquecas na frigideira, recheio, cubro com molho branco e levo ao forno para gratinar. Leva mais ou menos uma hora. Por quanto eu vendo cada porção?"
+ ],
+ [
+  "consultora",
+  "Oi, Dona Maria! A despensa já está carregada: 37 ingredientes, e você tem R$ 80,00 para complementos. Pelo que vi, farinha de trigo, leite integral, ovos, carne moída (patinho) e mussarela estão na despensa, em quantidade suficiente para a sua receita. Só o creme de leite precisa ser comprado.\n\nAntes de registrar a receita, preciso de uma informação que não está clara no seu relato: o molho branco. Você listou o creme de leite, mas o molho branco costuma levar manteiga e farinha (uma base de farinha, manteiga e leite). Você faz o molho com manteiga e farinha da despensa, ou ele sai só do creme de leite e do leite? Se usar manteiga, quantos gramas?"
+ ],
+ [
+  "maria",
+  "Oi! Eu faço o molho branco só com creme de leite e leite, sem manteiga e sem farinha. Ele é bem cremoso assim. Não uso manteiga nenhuma na receita."
+ ],
+ [
+  "consultora",
+  "Registrei a receita com o que você me contou. Ainda falta uma informação para a ferramenta conferir se a sua cozinha dá conta do preparo: quantas bocas do fogão você usa ao mesmo tempo?\n\nPergunto porque, nessa receita, você provavelmente vai estar com a frigideira no fogo para as panquecas e, ao mesmo tempo, talvez com uma panela para o molho branco. Quantas bocas você consegue deixar acesas juntas, e quantas bocas tem o seu fogão?"
+ ],
+ [
+  "maria",
+  "Meu fogão tem 4 bocas. Consigo usar duas ao mesmo tempo sem problema: uma pra frigideira e outra pra panela do molho."
+ ],
+ [
+  "consultora",
+  "Oi de novo, Dona Maria. Anotei: 4 bocas no fogão, e a receita usa 2 ao mesmo tempo, então isso está resolvido. Também anotei que você tem liquidificador e forno.\n\nAinda não consigo dizer um preço. Para chegar lá, primeiro preciso confirmar que você consegue fazer o prato de ponta a ponta, depois comprar o creme de leite, e só então fazer a conta do custo e do preço. Até agora, os ingredientes que já estão na sua despensa somam R$ 17,53, o que dá R$ 4,38 por porção, mas isso ainda não inclui o creme de leite, então não é o custo final.\n\nPróxima pergunta: quanto tempo, no máximo, a senhora consegue dedicar a um preparo, do começo ao fim? A receita leva cerca de 60 minutos, e quero saber se cabe na sua rotina."
+ ],
+ [
+  "maria",
+  "Consigo dedicar até 120 minutos a um preparo. Então uma hora cabe tranquilo."
+ ],
+ [
+  "consultora",
+  "Anotado: a senhora consegue dedicar até 120 minutos a um preparo, e a receita leva cerca de 60. Cabe tranquilo, como disse.\n\nPróxima pergunta: a senhora cozinha com botijão ou gás encanado? E dá para contar com ele num preparo mais longo, como o de uma hora desta receita?"
+ ],
+ [
+  "maria",
+  "Uso botijão de gás. Nunca faltou gás aqui em casa, então dá para contar com ele numa hora de preparo sem problema."
+ ],
+ [
+  "consultora",
+  "Anotado: gás de botijão, e a senhora pode contar com ele numa hora de preparo.\n\nPróxima pergunta: a energia na sua casa é estável? Algo limita o uso do forno elétrico, como queda de luz frequente ou um disjuntor que desarma quando ligam outros aparelhos?"
+ ],
+ [
+  "maria",
+  "Energia aqui é estável, não cai luz e o disjuntor nunca desarmou. Pode usar o forno sem problema."
+ ],
+ [
+  "consultora",
+  "Anotado: energia estável, e o forno pode ser usado sem problema.\n\nPróxima pergunta: a senhora tem espaço na geladeira para guardar os ingredientes e também as panquecas prontas até a hora de vender?"
+ ],
+ [
+  "maria",
+  "Tenho sim, a geladeira tem bastante espaço sobrando. Dá para guardar tudo sem aperto."
+ ],
+ [
+  "consultora",
+  "Anotado: a geladeira tem espaço de sobra.\n\nAgora, as duas últimas perguntas são sobre as técnicas da receita. Primeira: a senhora já faz panqueca na frigideira, ou seja, já bateu a massa no liquidificador e fritou as panquecas uma por uma? E saiu como queria?"
+ ],
+ [
+  "maria",
+  "Sim, faço panqueca na frigideira há muitos anos. Bato a massa no liquidificador, espalho uma concha fina e viro quando firmar. Sai certinho."
+ ],
+ [
+  "consultora",
+  "Anotado: a senhora faz a panqueca na frigideira há muitos anos.\n\nÚltima pergunta de cozinha: a senhora já faz molho branco só com creme de leite e leite, sem manteiga nem farinha? Como ele sai na sua mão, e já fez esse molho antes?"
+ ],
+ [
+  "maria",
+  "Já sim, faço esse molho com creme de leite e leite há muitos anos. Fica cremoso e sai bem na minha mão. Nunca tive problema com ele."
+ ],
+ [
+  "consultora",
+  "Boa notícia, Dona Maria: pela conta da ferramenta, a sua cozinha dá conta da receita. Ela usa 2 das 4 bocas, leva 60 dos 120 minutos que a senhora tem, e as exigências de liquidificador, forno, panqueca e molho branco estão todas confirmadas.\n\nFalta só uma coisa antes de falarmos em compra: a senhora gosta de fazer essa panqueca? E vê algum impedimento, algo que a faça não querer levar esse prato para o delivery?"
+ ],
+ [
+  "maria",
+  "Gosto muito de fazer essa panqueca, é um dos pratos que mais gosto de preparar. Não vejo nenhum impedimento para levar ao delivery. Pode pôr no cardápio sem problema."
+ ],
+ [
+  "consultora",
+  "Anotado: a senhora gosta muito desse prato e não vê impedimento. A receita já passou da parte da cozinha.\n\nAntes de comprar o creme de leite, tenho uma dúvida sobre a receita. Os 500 ml de leite que a senhora usou são o total da receita, massa e molho juntos? Ou o molho branco leva mais leite além desses 500 ml?"
+ ],
+ [
+  "maria",
+  "Os 500 ml são o total da receita, a massa e o molho juntos. O molho branco leva só o creme de leite e uma parte desse leite. Não leva mais leite fora disso."
+ ],
+ [
+  "consultora",
+  "Ótimo. Agora falta comprar o creme de leite. Pela receita, a senhora precisa de 1 caixinha de 200 g. Para registrar a compra, preciso saber o preço que a senhora paga por essa caixinha onde costuma comprar. Quanto custa, e de que tamanho é a embalagem?"
+ ],
+ [
+  "maria",
+  "A caixinha de creme de leite de 200 g custa R$ 3,50."
+ ],
+ [
+  "consultora",
+  "Dona Maria, a panqueca está aceita para o cardápio, e os ingredientes dela estão reservados. Agora as contas, passo a passo.\n\nCusto de cada porção (CMV)\n\nA receita toda custa R$ 21,03, e ela rende 4 porções:\n- Carne moída: 300 g × R$ 28,00/kg = R$ 8,40\n- Mussarela: 100 g × R$ 40,00/kg = R$ 4,00\n- Creme de leite: 200 g × R$ 17,50/kg = R$ 3,50\n- Leite, ovos e farinha somam R$ 5,13\n- Total: R$ 21,03 ÷ 4 porções = R$ 5,26 por porção\n\nPreço mínimo\n\nA plataforma fica com 10%, então a senhora recebe 90% do preço. Para cobrir os R$ 5,26 da porção: R$ 5,26 ÷ 0,90 = R$ 5,85. Abaixo disso, cada porção vendida dá prejuízo.\n\nTrês cenários de preço\n\nCompetitivo: R$ 9,00\n- Taxa da plataforma: R$ 9,00 × 10% = R$ 0,90\n- A senhora recebe: R$ 9,00 − R$ 0,90 = R$ 8,10\n- Lucro por porção: R$ 8,10 − R$ 5,26 = R$ 2,84\n- Margem: de cada R$ 10,00 pagos pelo cliente, R$ 3,16 são lucro\n\nEquilibrado: R$ 12,00\n- Taxa: R$ 12,00 × 10% = R$ 1,20\n- A senhora recebe: R$ 12,00 − R$ 1,20 = R$ 10,80\n- Lucro por porção: R$ 10,80 − R$ 5,26 = R$ 5,54\n- Margem: de cada R$ 10,00 pagos pelo cliente, R$ 4,62 são lucro\n\nConfortável: R$ 18,00\n- Taxa: R$ 18,00 × 10% = R$ 1,80\n- A senhora recebe: R$ 18,00 − R$ 1,80 = R$ 16,20\n- Lucro por porção: R$ 16,20 − R$ 5,26 = R$ 10,94\n- Margem: de cada R$ 10,00 pagos pelo cliente, R$ 6,08 são lucro\n\nO que é margem: é a parte do preço que sobra para a senhora depois da taxa e dos ingredientes. Quanto maior a margem, mais sobra por venda.\n\nUma observação importante: esse lucro desconta só os ingredientes e a taxa. A embalagem, o gás e o seu tempo ainda saem desse valor.\n\nQual preço a senhora quer cobrar por porção? Pode ser um dos três ou outro valor. Se for outro, eu confiro a conta antes de registrar."
+ ],
+ [
+  "maria",
+  "Pode ser R$ 12,00 por porção."
+ ],
+ [
+  "consultora",
+  "Pronto, Dona Maria. A panqueca de carne gratinada está no cardápio por R$ 12,00 a porção.\n\nComo fica a conta de cada porção:\n- O preço no aplicativo é R$ 12,00.\n- A plataforma fica com 10%: R$ 12,00 × 10% = R$ 1,20.\n- A senhora recebe: R$ 12,00 − R$ 1,20 = R$ 10,80.\n- Os ingredientes custam R$ 5,26 por porção.\n- Sobra de lucro: R$ 10,80 − R$ 5,26 = R$ 5,54 por porção.\n- Margem: R$ 5,54 ÷ R$ 12,00 = 46,2%. Ou seja, de cada R$ 10,00 pagos pelo cliente, R$ 4,62 ficam com a senhora.\n- Em um lote de 4 porções, isso dá R$ 5,54 × 4 = R$ 22,16 de lucro.\n\nLembre que esse lucro ainda não desconta a embalagem, o gás e o seu tempo.\n\nSobre o orçamento: a senhora tinha R$ 80,00 e gastou R$ 3,50 no creme de leite, então sobram R$ 76,50.\n\nUm detalhe sobre o preço mínimo: R$ 12,00 está bem acima do mínimo de R$ 5,85, então a folga é boa.\n\nQuer montar o próximo prato? Também há uma pendência na despensa: a cobertura de chocolate está listada em unidades, sem o tamanho da embalagem. Se a senhora quiser usá-la, me diga o peso ou volume da embalagem."
+ ],
+ [
+  "maria",
+  "Obrigada, querida! Fico feliz que a panqueca esteja no cardápio a R$ 12,00. Não vou montar outro prato agora, só quero essa mesmo. Boa sorte com as vendas!"
+ ],
+ [
+  "consultora",
+  "Obrigada, Dona Maria! Fico muito feliz em ver a panqueca no cardápio. Ela é um prato que a senhora faz de olhos fechados, e isso ajuda muito na hora de vender.\n\nResumindo o que fica pronto:\n- Panqueca de carne gratinada, por R$ 12,00 a porção.\n- Custo de cada porção: R$ 5,26, e a senhora recebe R$ 10,80 depois da taxa da plataforma.\n- Lucro de R$ 5,54 por porção, antes da embalagem, do gás e do seu tempo.\n- Saldo do orçamento: R$ 76,50.\n\nSe quiser voltar mais tarde para montar outro prato ou para conferir o cardápio, é só me chamar. Boas vendas no Sabor da Maria!"
+ ]
+]

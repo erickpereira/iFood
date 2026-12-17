@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from avaliacoes import verificacoes
+from avaliacoes import rodar, verificacoes
 from avaliacoes.cenarios import CAMARAO_FORA_DO_ORCAMENTO, CENARIOS, IDEIAS_DA_WEB, LASANHA_SEM_FORNO, PANQUECA
 from avaliacoes.dona_maria import FIM, instrucoes
 from conftest import ARROZ_DOCE, PRATO_BASE, aceitar, liberar
@@ -230,3 +230,40 @@ def test_metricas_descrevem_a_conversa():
         "skills_carregadas": 0,
         "tentativas_de_ferramenta_fora_do_perfil": 0,
     }
+
+
+# ------------------------------------------------------- condução da conversa
+
+
+def _conversa_de_mentira(monkeypatch, tmp_path, falas_dela: list[tuple[str, bool]], limite: int = 24) -> list[tuple[str, str]]:
+    """Roda ``rodar.conversar`` com o agente e a Dona Maria trocados por roteiros fixos, sem chamar modelo."""
+
+    class Maria:
+        def __init__(self, cenario, modelo):
+            self.falas = iter(falas_dela)
+
+        def responder(self, conversa):
+            return next(self.falas)
+
+    monkeypatch.setattr(rodar, "DonaMaria", Maria)
+    monkeypatch.setattr(rodar.agente, "enviar", lambda mensagem, **_: f"resposta a: {mensagem[:40]}")
+    monkeypatch.setattr(rodar.agente, "uso", lambda arquivo: {"api_calls": 1})
+    cenario = type(PANQUECA)(**{**PANQUECA.__dict__, "max_rodadas": limite})
+    conversa, _, chamadas = rodar.conversar(cenario, "modelo", "simulacao", tmp_path)
+    assert chamadas == sum(1 for quem, _ in conversa if quem == "consultora")
+    return conversa
+
+
+def test_a_despedida_dela_ainda_chega_a_consultora(monkeypatch, tmp_path):
+    """Ela pode escolher o preço e se despedir na mesma mensagem; sem a última rodada, a escolha ficaria sem registro."""
+    conversa = _conversa_de_mentira(monkeypatch, tmp_path, [("Quanto custa?", False), ("Fica R$ 12,00. Obrigada!", True)])
+    assert [quem for quem, _ in conversa] == ["maria", "consultora", "maria", "consultora", "maria", "consultora"]
+    assert conversa[-2] == ("maria", "Fica R$ 12,00. Obrigada!")
+    assert conversa[-1] == ("consultora", "resposta a: Fica R$ 12,00. Obrigada!")
+
+
+def test_a_conversa_para_no_limite_de_rodadas_e_quando_ela_nao_diz_nada(monkeypatch, tmp_path):
+    sem_fim = [("mais uma pergunta", False)] * 10
+    assert sum(1 for quem, _ in _conversa_de_mentira(monkeypatch, tmp_path, sem_fim, limite=3) if quem == "consultora") == 3
+    calada = _conversa_de_mentira(monkeypatch, tmp_path, [("", True)])
+    assert [quem for quem, _ in calada] == ["maria", "consultora"]

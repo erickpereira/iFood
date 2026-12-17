@@ -5,10 +5,12 @@ receitas passam por elas com os auxiliares ``liberar`` e ``aceitar`` de ``confte
 """
 
 import json
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
-from conftest import ARROZ_DOCE, PRATO_BASE, aceitar, criar_planilha, equipar, liberar
+from conftest import ARROZ_DOCE, DESPENSA, PRATO_BASE, aceitar, criar_planilha, equipar, liberar
 from cozinha.erros import (
     CompraNaoEncontrada,
     DespensaNaoCarregada,
@@ -17,6 +19,7 @@ from cozinha.erros import (
     OrcamentoInsuficiente,
     ReceitaNaoEncontrada,
 )
+from cozinha.numeros import brl
 from cozinha.servico import Cozinha
 
 ESTROGONOFE = [
@@ -110,6 +113,39 @@ def test_a_soma_das_linhas_e_o_total(equipada):
     cmv = equipada.calcular_cmv("Arroz doce")  # aceita o nome além do identificador
     soma = sum(float(linha["custo"].removeprefix("R$ ").replace(",", ".")) for linha in cmv["linhas"])
     assert round(soma, 2) == cmv["cmv_total_valor"] == 6.74
+
+
+def test_cmv_confere_com_a_conta_feita_direto_nas_linhas_da_planilha(equipada):
+    """Conta independente do plugin, em frações: quantidade usada × (preço total pago ÷ quantidade comprada).
+
+    Usa um oitavo do estoque de cada ingrediente que a planilha traz em kg, L ou un, sem medida caseira,
+    para que nenhuma equivalência aproximada entre na conta.
+    """
+    fatores = {"kg": (1000, "g"), "L": (1000, "ml"), "un": (1, "un")}
+
+    def centavos(valor: Fraction) -> int:
+        return int(valor * 100 + Fraction(1, 2))  # meio centavo sobe
+
+    ingredientes, esperado = [], {}
+    for nome, quantidade, unidade, preco in DESPENSA:
+        if unidade not in fatores or nome == "Cobertura de chocolate":  # embalagens e o item sem peso ficam de fora
+            continue
+        fator, unidade_da_receita = fatores[unidade]
+        comprado = Fraction(str(quantidade)) * fator
+        usado = comprado / 8
+        ingredientes.append({"ingrediente": nome, "quantidade": float(usado), "unidade": unidade_da_receita})
+        esperado[nome] = centavos(usado * Fraction(str(preco)) / comprado)
+    assert len(ingredientes) == 30
+
+    aceitar(equipada, "Um oitavo de tudo", 7, ingredientes)
+    cmv = equipada.calcular_cmv("um-oitavo-de-tudo")
+    assert {linha["ingrediente"]: linha["custo"] for linha in cmv["linhas"]} == {
+        nome: brl(Decimal(valor) / 100) for nome, valor in esperado.items()
+    }
+    total = sum(esperado.values())
+    assert cmv["cmv_total"] == brl(Decimal(total) / 100)
+    assert cmv["cmv_por_porcao"] == brl(Decimal(centavos(Fraction(total, 100) / 7)) / 100)
+    assert cmv["aproximacoes"] == []
 
 
 def test_ingrediente_que_nao_esta_na_despensa_aparece_em_falta_comprar(cozinha):
@@ -261,6 +297,78 @@ def test_comprar_mais_de_um_item_existente_gera_custo_medio(com_prato):
     assert cozinha.consultar_despensa("frango")["ingredientes"][0]["origem"] == "despensa e compra (custo médio)"
 
 
+@pytest.fixture
+def despensa_parcial(tmp_path) -> tuple[Cozinha, str]:
+    """Planilha em que o estoque é menor que o comprado, e casos sem preço ou sem estoque."""
+    caminho = criar_planilha(
+        tmp_path / "parcial.xlsx",
+        despensa=[("Arroz", 2, "kg"), ("Farinha", 2, "kg"), ("Sal", 1, "kg")],
+        precos=[("Arroz", 5, "kg", 24.9), ("Fermento", 100, "g", 4.5), ("Sal", 1, "kg", 1.85)],
+    )
+    servico = Cozinha(tmp_path / "parcial")
+    servico.carregar_despensa(str(caminho))
+    equipar(servico)
+    return servico, liberar(servico, "Prato base", 4, PRATO_BASE)
+
+
+def _item(servico: Cozinha, busca: str) -> tuple[str, str, str]:
+    item = servico.consultar_despensa(busca)["ingredientes"][0]
+    return item["estoque"], item["custo_unitario"], item["origem"]
+
+
+def test_custo_medio_pondera_pelo_que_resta_na_despensa(despensa_parcial):
+    """Comprou 5 kg por R$ 24,90 e restam 2 kg. Mais 1 kg por R$ 7,00: os 3 kg valem 2 × 4,98 + 7,00 = 16,96."""
+    cozinha, prato = despensa_parcial
+    compra = cozinha.registrar_compra("Arroz", 1, "kg", 7, prato)
+    assert (compra["estoque_agora"], compra["custo_unitario"]) == ("3 kg", "R$ 5,65/kg")  # 16,96 ÷ 3; não (24,90 + 7,00) ÷ 6
+
+    receita = aceitar(cozinha, "Arroz de festa", 10, [{"ingrediente": "Arroz", "quantidade": 3, "unidade": "kg"}])
+    assert cozinha.calcular_cmv(receita)["cmv_total"] == "R$ 16,96"
+
+    cozinha.registrar_opiniao(receita, False)  # tira do cardápio para a compra poder ser desfeita
+    assert cozinha.remover_compra("c1")["saldo"] == "R$ 80,00"
+    assert _item(cozinha, "arroz") == ("2 kg", "R$ 4,98/kg", "despensa")
+
+
+def test_sem_estoque_da_planilha_vale_so_o_preco_da_compra(despensa_parcial):
+    """O fermento tem preço na planilha mas estoque zero: o que entra na despensa custa o que a compra custou."""
+    cozinha, prato = despensa_parcial
+    assert _item(cozinha, "fermento") == ("0 g", "R$ 45,00/kg", "despensa")
+    assert cozinha.registrar_compra("Fermento", 100, "g", 6, prato)["custo_unitario"] == "R$ 60,00/kg"
+    cozinha.remover_compra("c1")
+    assert _item(cozinha, "fermento") == ("0 g", "R$ 45,00/kg", "despensa")  # o preço da planilha não se perde
+
+
+def test_item_sem_preco_na_planilha_assume_o_preco_da_compra(despensa_parcial):
+    cozinha, prato = despensa_parcial
+    assert _item(cozinha, "farinha")[1] == "sem preço"
+    compra = cozinha.registrar_compra("Farinha", 1, "kg", 6, prato)
+    assert (compra["estoque_agora"], compra["custo_unitario"]) == ("3 kg", "R$ 6,00/kg")
+    cozinha.remover_compra("c1")
+    assert _item(cozinha, "farinha") == ("2 kg", "sem preço", "despensa")
+    assert cozinha.carregar_despensa(cozinha.estado.planilha)["total_pago_pela_despensa"] == "R$ 31,25"  # 24,90 + 4,50 + 1,85
+
+
+def test_desfazer_uma_de_duas_compras_do_mesmo_item_recalcula_o_custo_medio(com_prato):
+    cozinha, prato = com_prato
+    cozinha.registrar_compra("Peito de frango", 500, "g", 9, prato)
+    assert cozinha.registrar_compra("Peito de frango", 500, "g", 11, prato)["custo_unitario"] == "R$ 16,00/kg"  # (28 + 9 + 11) ÷ 3 kg
+    cozinha.remover_compra("c1")
+    assert _item(cozinha, "frango") == ("2,5 kg", "R$ 15,60/kg", "despensa e compra (custo médio)")  # (28 + 11) ÷ 2,5 kg
+    cozinha.remover_compra("c2")
+    assert cozinha.registrar_compra("Peito de frango", 1, "kg", 20, prato)["custo_unitario"] == "R$ 16,00/kg"  # (28 + 20) ÷ 3 kg
+
+
+def test_compra_em_unidades_pede_a_embalagem_e_depois_fecha_o_custo(com_prato):
+    cozinha, prato = com_prato
+    cozinha.registrar_compra("Creme de leite", 2, "un", 7, prato)
+    assert "Creme de leite" in cozinha.consultar_despensa()["pendencias"][1]
+    resposta = cozinha.definir_embalagem("Creme de leite", 200, "g")
+    assert (resposta["estoque"], resposta["custo_unitario"]) == ("400 g", "R$ 17,50/kg")
+    assert resposta["conta"] == "R$ 7,00 ÷ 400 g = R$ 17,50/kg"
+    assert cozinha.consultar_despensa()["compras"][0]["quantidade"] == "400 g"
+
+
 def test_remover_compra_devolve_o_dinheiro_e_desfaz_o_estoque(com_prato):
     cozinha, prato = com_prato
     cozinha.registrar_compra("Peito de frango", 1, "kg", 20, prato)
@@ -319,16 +427,41 @@ def test_cenarios_de_preco_do_arroz_doce(equipada):
         ("equilibrado", "R$ 2,50", "R$ 1,13"),  # 2,50 − 0,25 − 1,12
         ("confortável", "R$ 4,00", "R$ 2,48"),  # 4,00 − 0,40 − 1,12
     ]
+    assert "R$ 1,2444" in resposta["preco_minimo"]["arredondamento"]  # a calculadora mostra 1,24; a nota explica o 1,25
+    assert "lucro ÷ preço de venda" in resposta["o_que_e_margem"]
+    assert "R$" not in resposta["o_que_e_margem"]  # sem exemplo em reais para o modelo adaptar de cabeça
     primeiro = resposta["cenarios"][0]
     assert primeiro["margem_real"] == "34%"
+    assert primeiro["conta_da_margem"] == "R$ 0,68 ÷ R$ 2,00 = 34% do preço: de cada R$ 10,00 pagos pelo cliente, R$ 3,40 são lucro"
     assert "R$ 1,87" in primeiro["arredondamento"]
     assert primeiro["conta"][2] == "Você recebe: R$ 2,00 − R$ 0,20 = R$ 1,80"
+
+
+def test_cenarios_de_um_prato_barato_tem_tres_precos_diferentes(equipada):
+    """Arroz branco a R$ 0,15 a porção: os três preços exatos arredondam para R$ 0,50."""
+    aceitar(equipada, "Arroz branco", 6, [{"ingrediente": "Arroz branco tipo 1", "quantidade": 1, "unidade": "xícara"}])
+    resposta = equipada.cenarios_de_preco("arroz-branco")
+    assert resposta["cmv_por_porcao"] == "R$ 0,15"  # 0,92 ÷ 6
+    assert [(c["preco"], c["margem_real"]) for c in resposta["cenarios"]] == [("R$ 0,50", "60%"), ("R$ 1,00", "75%"), ("R$ 1,50", "80%")]
+    assert "arredondado para cima" in resposta["cenarios"][0]["arredondamento"]
+    assert "coincidia com o do cenário anterior" in resposta["cenarios"][1]["arredondamento"]
+
+
+@pytest.mark.parametrize("margens", [[0.3], [0.3, 0.3], [0.1, 0.2, 0.3, 0.4]])
+def test_cenarios_de_preco_sao_sempre_dois_ou_tres(equipada, margens):
+    aceitar(equipada, "Arroz doce", 6, ARROZ_DOCE)
+    with pytest.raises(EntradaInvalida, match="duas ou três margens diferentes"):
+        equipada.cenarios_de_preco("arroz-doce", margens=margens)
+    assert len(equipada.cenarios_de_preco("arroz-doce", margens=[0.2, 0.4])["cenarios"]) == 2
+    assert len(equipada.cenarios_de_preco("arroz-doce")["cenarios"]) == 3
 
 
 def test_avaliar_preco_sugerido_pela_dona_maria(equipada):
     aceitar(equipada, "Arroz doce", 6, ARROZ_DOCE)
     bom = equipada.avaliar_preco("arroz-doce", 3)
     assert (bom["voce_recebe"], bom["lucro_por_porcao"], bom["da_prejuizo"]) == ("R$ 2,70", "R$ 1,58", False)
+    assert bom["conta_da_margem"] == "R$ 1,58 ÷ R$ 3,00 = 52,7% do preço: de cada R$ 10,00 pagos pelo cliente, R$ 5,27 são lucro"
+    assert equipada.avaliar_preco("arroz-doce", 1.20)["conta_da_margem"] == "-R$ 0,04 ÷ R$ 1,20 = -3,3% do preço"
     assert "alerta" not in bom
     ruim = equipada.avaliar_preco("arroz-doce", 1.20)
     assert ruim["da_prejuizo"]
@@ -384,6 +517,32 @@ def test_estado_gravado_antes_das_travas_continua_legivel(cozinha, tmp_path):
     analise = antiga.analisar_receita("arroz-doce")
     assert analise["viabilidade"]["status"] == "requisitos_nao_informados"
     assert analise["situacao_do_prato"] == "falta_confirmar_a_cozinha"
+
+
+def test_estado_da_versao_anterior_separa_as_compras_da_planilha(com_prato, planilha, tmp_path):
+    """Até a versão 2 do estado, cada compra era somada à linha da planilha do item."""
+    cozinha, prato = com_prato
+    cozinha.registrar_compra("Peito de frango", 500, "g", 9, prato)
+    cozinha.registrar_compra("Creme de leite", 400, "g", 7, prato)
+    arquivo = tmp_path / "dados" / "estado.json"
+    dados = json.loads(arquivo.read_text())
+    dados["versao"] = 2
+    for item in dados["itens"]:
+        comprado, pago = Decimal(item.pop("complemento")), Decimal(item.pop("pago_no_complemento"))
+        if comprado:
+            item["comprado"] = str(Decimal(item["comprado"]) + comprado)
+            item["preco_pago"] = str(Decimal(item["preco_pago"] or "0") + pago)
+    arquivo.write_text(json.dumps(dados))
+
+    antiga = Cozinha(tmp_path / "dados")
+    assert _item(antiga, "frango") == ("2,5 kg", "R$ 14,80/kg", "despensa e compra (custo médio)")  # (28,00 + 9,00) ÷ 2,5 kg
+    assert _item(antiga, "creme") == ("400 g", "R$ 17,50/kg", "compra")
+    assert antiga.carregar_despensa(str(planilha))["total_pago_pela_despensa"] == "R$ 663,39"
+    antiga.remover_compra("c1")
+    assert _item(antiga, "frango") == ("2 kg", "R$ 14,00/kg", "despensa")
+    antiga.remover_compra("c2")
+    assert antiga.consultar_despensa("creme")["ingredientes"] == []
+    assert json.loads(arquivo.read_text())["versao"] == 3
 
 
 def test_carregar_a_mesma_planilha_de_novo_nao_apaga_nada(com_prato, planilha):

@@ -46,6 +46,9 @@ não estiverem resolvidos, para ela não gastar com um prato que não consegue f
 6. aceitar_prato, quando tudo estiver garantido.
 7. calcular_cmv, cenarios_de_preco e, depois que ela escolher, definir_preco.
 
+Uma compra ou uma medida corrigida pode mudar o custo de um prato que já foi aceito. Quando isso \
+acontece, a resposta traz pratos_com_custo_alterado: avise a Dona Maria na mesma fala.
+
 Quando uma resposta vem com "ok": false, leia "mensagem", "como_resolver" e "o_que_falta": \
 quase sempre é uma pergunta a fazer à Dona Maria. As conversões marcadas como aproximadas \
 devem ser ditas a ela, que pode corrigi-las com definir_conversao."""
@@ -275,7 +278,8 @@ def criar_servidor(dir_dados: Path | str) -> MCPServer:
         A compra é recusada se a Dona Maria ainda não disse que quer fazer o prato, se resta
         alguma pergunta sobre a cozinha sem resposta, se há impedimento, ou se o valor não cabe
         no saldo. O preço precisa vir dela ou ser confirmado por ela; nunca invente. O orçamento
-        debita a embalagem inteira, enquanto o CMV usa só a fração gasta na receita."""
+        debita a embalagem inteira, enquanto o CMV usa só a fração gasta na receita. Comprar mais
+        de um ingrediente que já existe muda o custo médio dele, inclusive nos pratos já aceitos."""
         return executar(cozinha.registrar_compra, nome, quantidade, unidade, preco_pago, receita_id)
 
     @servidor.tool()
@@ -312,7 +316,7 @@ def criar_servidor(dir_dados: Path | str) -> MCPServer:
         receita_id: Annotated[str, Field(description=RECEITA_ID)],
         margens: Annotated[
             list[float] | None,
-            Field(description="Margens alvo como fração do preço de venda: 0.30 é 30%. Padrão: 0.30, 0.45 e 0.60."),
+            Field(description="Duas ou três margens alvo diferentes, como fração do preço: 0.30 é 30%. Padrão: 0.30, 0.45 e 0.60."),
         ] = None,
         arredondar_para: Annotated[
             float,
@@ -320,9 +324,10 @@ def criar_servidor(dir_dados: Path | str) -> MCPServer:
         ] = 0.5,
     ) -> dict[str, Any]:
         """Propõe preços de venda por porção para um prato aceito, com taxa de 10% da plataforma:
-        o preço mínimo (CMV ÷ 0,90) e um cenário por margem. Margem é lucro ÷ preço de venda.
-        Cada cenário traz preço, quanto a Dona Maria recebe, lucro por porção e a conta passo a
-        passo. Apresente os cenários e deixe a decisão com ela."""
+        o preço mínimo (CMV ÷ 0,90) e dois ou três cenários, um por margem, sempre com preços
+        diferentes. Margem é lucro ÷ preço de venda. Cada cenário traz preço, quanto a Dona Maria
+        recebe, lucro por porção, a margem e as contas por extenso. Apresente os cenários e deixe
+        a decisão com ela. Para conferir um preço específico, use avaliar_preco."""
         return executar(cozinha.cenarios_de_preco, receita_id, margens, arredondar_para)
 
     @servidor.tool()

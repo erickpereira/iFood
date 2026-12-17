@@ -424,3 +424,110 @@ def test_alerta_de_condicao_basica_nao_impede_mas_aparece(cozinha):
     analise = cozinha.analisar_receita("arroz-doce")
     assert analise["situacao_do_prato"] == "pronta_para_aceitar"
     assert "espaço na geladeira (está cheia)" in analise["viabilidade"]["alertas"][0]
+
+
+# ------------------------------------------- o custo muda depois do preço
+
+FRANGO_ENSOPADO = [{"ingrediente": "Peito de frango", "quantidade": 1, "unidade": "kg"}]  # 4 porções: R$ 14,00, R$ 3,50 cada
+FRANGO_GRELHADO = [{"ingrediente": "Peito de frango", "quantidade": 1.5, "unidade": "kg"}]
+
+
+def test_compra_que_encarece_um_prato_com_preco_avisa_e_tira_do_pronto(equipada):
+    """Preço definido perto do mínimo; depois ela compra mais frango, bem mais caro, para outro prato."""
+    cozinha = equipada
+    aceitar(cozinha, "Frango ensopado", 4, FRANGO_ENSOPADO)
+    assert cozinha.definir_preco("frango-ensopado", 4)["lucro_por_porcao"] == "R$ 0,10"  # 3,60 − 3,50
+    assert cozinha.resumo_do_cardapio()["pronto_para_lancar"]
+
+    liberar(cozinha, "Frango grelhado", 4, FRANGO_GRELHADO)
+    compra = cozinha.registrar_compra("Peito de frango", 500, "g", 30, "frango-grelhado")
+    assert compra["custo_unitario"] == "R$ 23,20/kg"  # (28,00 + 30,00) ÷ 2,5 kg
+    (alterado,) = compra["pratos_com_custo_alterado"]
+    assert (alterado["nome"], alterado["situacao_do_prato"]) == ("Frango ensopado", "preco_abaixo_do_minimo")
+    assert (alterado["cmv_por_porcao_antes"], alterado["cmv_por_porcao_agora"]) == ("R$ 3,50", "R$ 5,80")
+    assert "R$ 4,00 ficou abaixo do mínimo de R$ 6,45" in alterado["aviso"]
+
+    resumo = cozinha.resumo_do_cardapio()
+    prato = resumo["cardapio"][0]
+    assert not resumo["pronto_para_lancar"]
+    assert (prato["situacao_do_prato"], prato["lucro_por_porcao"]) == ("preco_abaixo_do_minimo", "-R$ 2,20")
+    assert "definir_preco" in prato["o_que_falta"][0]
+    assert cozinha.consultar_despensa()["receitas_registradas"][0]["situacao_do_prato"] == "preco_abaixo_do_minimo"
+
+    # O preço novo passa pela mesma trava do mínimo, agora com o custo novo.
+    with pytest.raises(EntradaInvalida, match="abaixo do preço mínimo de R\\$ 6,45"):
+        cozinha.definir_preco("frango-ensopado", 6)
+    assert cozinha.definir_preco("frango-ensopado", 9)["situacao_do_prato"] == "no_cardapio"
+    resumo = cozinha.resumo_do_cardapio()
+    assert resumo["pronto_para_lancar"] and "o_que_falta" not in resumo["cardapio"][0]
+
+
+def test_compra_que_muda_o_custo_sem_derrubar_o_preco_so_avisa(equipada):
+    cozinha = equipada
+    aceitar(cozinha, "Frango ensopado", 4, FRANGO_ENSOPADO)
+    cozinha.definir_preco("frango-ensopado", 9)
+    liberar(cozinha, "Frango grelhado", 4, FRANGO_GRELHADO)
+
+    (alterado,) = cozinha.registrar_compra("Peito de frango", 500, "g", 9, "frango-grelhado")["pratos_com_custo_alterado"]
+    assert (alterado["situacao_do_prato"], alterado["cmv_por_porcao_agora"]) == ("no_cardapio", "R$ 3,70")  # 1 kg × 14,80 ÷ 4
+    assert alterado["aviso"] == (
+        "O preço de R$ 9,00 continua acima do mínimo (R$ 4,12), mas o lucro por porção passou a R$ 4,40. Avise a Dona Maria."
+    )
+    assert cozinha.resumo_do_cardapio()["pronto_para_lancar"]
+
+    # Desfazer a compra devolve o custo, e isso também é avisado.
+    (alterado,) = cozinha.remover_compra("c1")["pratos_com_custo_alterado"]
+    assert (alterado["cmv_por_porcao_antes"], alterado["cmv_por_porcao_agora"]) == ("R$ 3,70", "R$ 3,50")
+
+
+def test_mudanca_que_nao_toca_um_prato_aceito_nao_gera_aviso(equipada):
+    cozinha = equipada
+    aceitar(cozinha, "Frango ensopado", 4, FRANGO_ENSOPADO)
+    liberar(cozinha, "Prato base", 4, PRATO_BASE)
+    assert "pratos_com_custo_alterado" not in cozinha.registrar_compra("Creme de leite", 400, "g", 7, "prato-base")
+    assert "pratos_com_custo_alterado" not in cozinha.definir_conversao("Alho", "dente", 8)
+    assert "pratos_com_custo_alterado" not in cozinha.remover_compra("c1")
+
+
+def test_compra_que_muda_o_custo_de_prato_ainda_sem_preco(equipada):
+    cozinha = equipada
+    aceitar(cozinha, "Frango ensopado", 4, FRANGO_ENSOPADO)
+    liberar(cozinha, "Frango grelhado", 4, FRANGO_GRELHADO)
+    (alterado,) = cozinha.registrar_compra("Peito de frango", 500, "g", 9, "frango-grelhado")["pratos_com_custo_alterado"]
+    assert alterado["situacao_do_prato"] == "aceita_sem_preco"
+    assert alterado["aviso"] == "O preço ainda não foi definido; os cenários já usam o custo novo."
+    assert cozinha.cenarios_de_preco("frango-ensopado")["cmv_por_porcao"] == "R$ 3,70"
+
+
+def test_medida_corrigida_encarece_o_prato_aceito(equipada):
+    """A Dona Maria diz que o dente de alho dela pesa 8 g, não 5 g, depois de o preço estar definido."""
+    cozinha = equipada
+    aceitar(cozinha, "Alho frito", 1, [{"ingrediente": "Alho", "quantidade": 10, "unidade": "dentes"}])  # 50 g × 20,00/kg
+    cozinha.definir_preco("alho-frito", 1.5)  # mínimo de 1,12
+    (alterado,) = cozinha.definir_conversao("Alho", "dente", 8)["pratos_com_custo_alterado"]
+    assert (alterado["cmv_por_porcao_antes"], alterado["cmv_por_porcao_agora"]) == ("R$ 1,00", "R$ 1,60")
+    assert alterado["situacao_do_prato"] == "preco_abaixo_do_minimo"  # 1,50 < 1,60 ÷ 0,90 = 1,78
+    assert not cozinha.resumo_do_cardapio()["pronto_para_lancar"]
+
+
+def test_desfazer_compra_que_garantia_um_prato_aceito_e_avisado(equipada):
+    """O frango comprado para um prato ainda não aceito era o que completava o estoque de outro, já aceito."""
+    cozinha = equipada
+    liberar(cozinha, "Frango grelhado", 2, [{"ingrediente": "Peito de frango", "quantidade": 300, "unidade": "g"}])
+    cozinha.registrar_compra("Peito de frango", 500, "g", 9, "frango-grelhado")
+    aceitar(cozinha, "Frango de festa", 8, [{"ingrediente": "Peito de frango", "quantidade": 2.2, "unidade": "kg"}])
+
+    (alterado,) = cozinha.remover_compra("c1")["pratos_com_custo_alterado"]
+    assert alterado["nome"] == "Frango de festa"
+    assert alterado["aviso"].startswith("O prato ficou sem algum ingrediente garantido")
+    assert "pendencia" in cozinha.resumo_do_cardapio()["cardapio"][0]
+
+
+def test_compra_de_item_novo_que_confunde_o_nome_de_um_prato_aceito_e_avisada(equipada):
+    """O prato aceito pedia "frango", que só casava com o peito; com a coxa na despensa, o nome fica ambíguo."""
+    cozinha = equipada
+    aceitar(cozinha, "Frango ensopado", 4, [{"ingrediente": "frango", "quantidade": 1, "unidade": "kg"}])
+    liberar(cozinha, "Prato base", 4, PRATO_BASE)
+    (alterado,) = cozinha.registrar_compra("Coxa de frango", 1, "kg", 12, "prato-base")["pratos_com_custo_alterado"]
+    assert alterado["nome"] == "Frango ensopado"
+    assert alterado["aviso"].startswith("O prato ficou sem algum ingrediente garantido")
